@@ -52,6 +52,9 @@ jobs:
       - name: Tests fraîcheur des copies
         run: node --test fraicheur.test.js
 
+      - name: Tests cache-busting
+        run: node --test scripts/check-cache-busting.test.js
+
       - name: Garde-fou cache-busting
         run: node scripts/check-cache-busting.js "${{ github.event.before }}" "${{ github.sha }}"
 
