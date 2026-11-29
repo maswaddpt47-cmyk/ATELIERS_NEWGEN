@@ -3317,6 +3317,7 @@ function VueHistorique({ouvertureRappel,onRappelOuvert,onOuvrirGestionOrdi,entri
   // tuiles, compteurs de statut, liste et exports (AG-048, demande du 04/11/2026).
   const[filtOuvert,setFiltOuvert]=React.useState('Tous');
   const[sortDir,setSortDir]=React.useState(1);
+  const[sortMode,setSortMode]=React.useState('date');   // 'date' (date de l'atelier) ou 'saisie' (ordre d'enregistrement)
   const[dateFrom,setDateFrom]=React.useState('');
   const[dateTo,setDateTo]=React.useState('');
   const[panel,setPanel]=React.useState(null);
@@ -3427,7 +3428,7 @@ function VueHistorique({ouvertureRappel,onRappelOuvert,onOuvrirGestionOrdi,entri
     if(newIdsFilter&&newIdsFilter.size>0&&entries.some(e=>newIdsFilter.has(e._id)))r=r.filter(e=>newIdsFilter.has(e._id));
     return r;
   },[entries,filtMois,filtCommune,filtConseiller,filtPublic,filtOuvert,dSearch,dateFrom,dateTo,newIdsFilter]);
-  const filtered=React.useMemo(()=>[...(filtStatut!=='Tous'?sansStatut.filter(e=>e.statut===filtStatut):sansStatut)].sort((a,b)=>comparerHistorique(a,b,sortDir)),[sansStatut,filtStatut,sortDir]);
+  const filtered=React.useMemo(()=>[...(filtStatut!=='Tous'?sansStatut.filter(e=>e.statut===filtStatut):sansStatut)].sort((a,b)=>(sortMode==='saisie'?comparerSaisie:comparerHistorique)(a,b,sortDir)),[sansStatut,filtStatut,sortDir,sortMode]);
 
   const kpi=React.useMemo(()=>kpiHistorique(sansStatut),[sansStatut]);
   // Compteurs des pastilles de statut sur la même base que les tuiles (13/10/2026) :
@@ -3650,7 +3651,8 @@ function VueHistorique({ouvertureRappel,onRappelOuvert,onOuvrirGestionOrdi,entri
       CE('svg',{width:14,height:14,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
         CE('circle',{cx:11,cy:11,r:8}),CE('path',{d:'M21 21l-4.35-4.35'})),
       CE('strong',null,filtered.length),CE('span',null,' ateliers'),CE('span',{style:{color:'var(--text-3)'}},' affichés'),
-      CE('button',{onClick:()=>setSortDir(d=>-d),style:{background:'none',border:'none',cursor:'pointer',fontSize:12,fontWeight:700,color:'var(--text-2)',padding:'0 4px'}},sortDir===1?'↑ Date':'↓ Date'),
+      CE('button',{onClick:()=>{if(sortMode==='date')setSortDir(d=>-d);else setSortMode('date');},style:{background:'none',border:'none',cursor:'pointer',fontSize:12,fontWeight:sortMode==='date'?700:400,color:'var(--text-2)',padding:'0 4px'}},(sortMode==='date'?(sortDir===1?'↑':'↓'):'↕')+' Date'),
+      CE('button',{title:"Ordre d'enregistrement des ateliers (numéro attribué à la création)",onClick:()=>{if(sortMode==='saisie')setSortDir(d=>-d);else setSortMode('saisie');},style:{background:'none',border:'none',cursor:'pointer',fontSize:12,fontWeight:sortMode==='saisie'?700:400,color:'var(--text-2)',padding:'0 4px'}},(sortMode==='saisie'?(sortDir===1?'↑':'↓'):'↕')+' Saisie'),
       CE('button',{className:'btn-xlsx-v2',onClick:exportXLSX},
         CE('svg',{width:13,height:13,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},CE('path',{d:'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3'})),
         'XLSX'
