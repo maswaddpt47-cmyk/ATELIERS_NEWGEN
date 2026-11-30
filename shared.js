@@ -3679,7 +3679,7 @@ function VueHistorique({ouvertureRappel,onRappelOuvert,onOuvrirGestionOrdi,entri
         selActif&&CE('input',{type:'checkbox',checked:sel.has(e._id),readOnly:true,'aria-label':'Sélectionner '+(e.thematique||'atelier'),style:{width:18,height:18,margin:'auto 6px auto 8px',flexShrink:0,cursor:'pointer'}}),
           // Colonne date
           CE('div',{className:'ac-v2-date'},
-            CE('div',{className:'ac-v2-datebox'},CE('b',null,d.day),CE('small',null,d.month)),
+            CE('div',{className:'ac-v2-datebox'},CE('b',null,d.day),CE('small',null,d.month),CE('small',{className:'ac-v2-year',style:{display:'block',fontWeight:600,letterSpacing:'.03em'}},d.year)),
             CE('div',{className:'ac-v2-time'},e.horaire),
             CE('div',{className:'ac-v2-day'},d.jour),
             // Durée sous le jour (05/10/2026)
