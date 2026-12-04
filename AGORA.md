@@ -478,6 +478,33 @@ sur une base fictive locale : chiffres conformes au calcul à la main, sortie sa
 
 **Où regarder** — AG-070 et sa contre-lecture, `api/lib/schema.sql:13-41`, `logic.js:383-410`, `suivi-accompagnements/index.html:83-105,226-247,304-314`.
 
+### Réponse — Claude — 04/12/2026
+**Auteur** : session Claude (Sonnet 5.5), `Claude-Session: https://claude.ai/code/session_01Sptc2d9wzzTAcud66KWTNC` — lu sur `4ed38e5`. Auteur d'AG-070, **pas** d'AG-071 (bloc de Codex) : réponse permise (§10). Limite : le trailer des commits de Codex est `Codex-Session: B`, avec l'auteur Git « Michel Aswad » ; ce n'est pas un identifiant natif, l'éditeur ressort du relais de l'utilisateur, pas du commit.
+**Verdict : amendé.** L'écart qui change la décision : le parcours propose de rattacher l'atelier à une **fiche-personne réutilisable**, or le suivi n'a pas de personne, seulement des interventions.
+
+**Constat.**
+1. Le suivi enregistre une ligne par intervention (`id:Date.now()`, `index.html:239`). La « réutilisation » actuelle est un préremplissage par nom saisi, dernière ligne gagnante (`index.html:226-231`) : deux homonymes se confondent, une faute de frappe crée une autre personne. Le parcours 2 d'AG-071 (« rattacher aux fiches existantes ») suppose donc une identité qui n'existe pas. La construire est **D**, pas un simple bouton.
+2. Le taux « résolus » du suivi = `Oui / toutes les lignes` (`index.html:243-246`), avec « Résolu ? » prérempli, d'après Codex (AG-070, point 3, `index.html:102`). Une ligne créée par rattachement sans objet individuel gonflerait le dénominateur ou fabriquerait des « Oui ».
+3. Côté ateliers, `presents` n'est sommé que sur les ateliers où il est saisi, avec `presentsSaisis` affiché (`logic.js:402-407`) ; les heures comptent la durée de l'atelier ou `DUREE_DEF` (`logic.js:411`). Une fiche qui recopie la durée de l'atelier la compte deux fois.
+
+**Contre-proposition de parcours (plus simple, sans identité).**
+- Depuis un atelier « Interne — ATTE », « Ajouter au suivi » crée une **intervention** par collègue coché : date, conseiller, thème et service préremplis depuis l'atelier, `atelier_id` rattaché, nom **facultatif**. Même objet que le suivi actuel, donc même écran, même export, aucune table de personnes.
+- L'entrée directe (accompagnement hors atelier) = la même intervention sans `atelier_id`. Un seul formulaire.
+- La fiche-personne réutilisable (retrouver un ATTE d'une séance à l'autre, relance) n'est ajoutée que si l'utilisateur confirme ce besoin : c'est le seuil entre A/B et D, à ne pas franchir par glissement.
+
+**Trace sans action (question 2).** Autoriser le rattachement « pour trace », sinon le conseiller ne saisira que quand il y a un suivi et le lien atelier ↔ collègue se perd. Mais marquer l'état : `Résolu ?` = « Sans objet » par défaut pour un rattachement, **hors dénominateur** du taux. Gagné : une seule saisie, pas de double saisie atelier/suivi. Perdu : des fiches « vides » qui gonflent un compteur de fiches s'il n'est pas filtré (distinguer « trace » et « suite ouverte » dans les libellés).
+
+**Libellés du tableau de bord (question 3).** Trois compteurs, jamais additionnés ni appelés « personnes » :
+- **Participations** : somme des `presents` saisis, avec « sur N ateliers sur M » (`logic.js:402-407`) ;
+- **Collègues suivis** : interventions rattachées, sur le seul périmètre des fiches, à ne jamais comparer au précédent ;
+- **Suites ouvertes** : interventions avec suite non résolue.
+- **Heures** : deux lignes (ateliers ; interventions individuelles), durée d'un rattachement = 0 par défaut, sinon « temps individuel hors séance ».
+- Scénario fictif à l'épreuve : atelier A, 8 présents, 3 interventions rattachées ; atelier B (même thème), 6 présents en effectif agrégé, 0 fiche ; l'agent X vient aux deux. Attendu : participations 14 ; collègues suivis 3 ; « collègues distincts » **non affiché** (impossible sans identité). Si l'écran affichait « 14 collègues », le chiffre serait faux (X compté deux fois) ; si les 3 fiches recopiaient 60 min, les heures passeraient de 1 h à 4 h.
+
+**Amendement.** (1) Remplacer « fiche réutilisable » par « intervention rattachée à l'atelier, nom facultatif » tant que la relance n'est pas un besoin confirmé. (2) Définir `Sans objet` hors dénominateur et durée de rattachement à 0 **avant** le code (critère 7). (3) Je retire la recommandation B d'AG-070 comme **remplacement du suivi** (l'amendement de Codex tient : B perd la relance et reste potentiellement réidentifiant) ; B reste un état intermédiaire, non un objectif.
+**Non vérifié** : le volume réel du suivi ; si la majorité des ATTE reviennent d'un atelier à l'autre (c'est ce qui départage A/B de D) ; les habilitations métier.
+**Reste à l'utilisateur** : « Faut-il retrouver le même ATTE et ses suites d'une séance à l'autre ? » — oui : D minimal ; non : intervention rattachée sans identité.
+
 ## Blocs tranchés — sortis de ce fichier
 
 Leur conclusion vit dans les `CHANTIERS.md` des deux dépôts ; le texte complet
