@@ -2179,7 +2179,7 @@ function champsSaisieModifies(valeur,origine,ignores=[]){
   return [...new Set([...Object.keys(valeur),...Object.keys(origine)])]
     .some(k=>!ignores.includes(k)&&normaliser(valeur[k])!==normaliser(origine[k]));
 }
-function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefillData,onClearPrefill,accentColor,conseillerDefaut,controleSaisie}){
+function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefillData,onClearPrefill,accentColor,conseillerDefaut,controleSaisie,suiviCollegues}){
   const statuts    = lists?.statuts     || STATUTS_DEFAULT;
   const conseillers= lists?.conseillers || CONSEILLERS_DEFAULT;
   const publics    = lists?.publics     || PUBLICS_DEFAULT;
@@ -2198,6 +2198,7 @@ function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefi
   const[errors,setErrors]= React.useState({});
   const[editId,setEditId]= React.useState(null);
   const[isDup,setIsDup]  = React.useState(false);
+  const[lignesSuivi,setLignesSuivi]=React.useState(null);
 
   // ── états mode lot ──
   const[modeLot,setModeLot]     = React.useState(false);
@@ -2271,7 +2272,7 @@ function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefi
   // Statut proposé selon la date tant que le conseiller n'en a pas choisi un
   // (statutSelonDate, utils.js) ; jamais en modification d'un atelier.
   const statutChoisiRef=React.useRef(false);
-  function reset(){origineUniqueRef.current=empty;idNouveauRef.current=null;statutChoisiRef.current=false;setForm(empty);setEditId(null);setIsDup(false);setErrors({});}
+  function reset(){origineUniqueRef.current=empty;idNouveauRef.current=null;statutChoisiRef.current=false;setForm(empty);setEditId(null);setIsDup(false);setErrors({});setLignesSuivi(null);}
   function resetLot(){idsLotRef.current={};setLotForm({orienteur:'',commune:'',lieu:'',conseiller:consDef,co_animateur:'',structure_partenaire:'',public:'',materiel:[],residence:'',remarques:'',nb_ordinateurs:'',ouvert_a_tous:''});setLotRows([emptyRow(),emptyRow()]);setLotErrors({});setLotRowErrors({});}
 
 
@@ -2280,7 +2281,7 @@ function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefi
   const lotVide={orienteur:'',commune:'',lieu:'',conseiller:consDef,co_animateur:'',structure_partenaire:'',public:'',materiel:[],residence:'',remarques:'',nb_ordinateurs:'',ouvert_a_tous:''};
   const modifiee=modeLot
     ?preparatifsCycle||champsSaisieModifies(lotForm,lotVide)||lotRows.length!==2||lotRows.some(r=>champsSaisieModifies(r,ligneVideRef.current,['id']))
-    :champsSaisieModifies(form,origineUniqueRef.current);
+    :lignesSuivi!==null||champsSaisieModifies(form,origineUniqueRef.current);
   function confirmerSortie(message){
     if(saving){showToast('Enregistrement en cours : attendez sa fin avant de remplacer ou fermer la saisie.',false);return false;}
     return !modifiee||window.confirm(message||'Abandonner la saisie en cours ? Les informations non enregistrées seront effacées.');
@@ -2424,6 +2425,13 @@ function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefi
   // ── submit mode unique ──
   async function handleSubmit(){
     if(!validate()){showToast('⚠️ Champs obligatoires manquants',false);return;}
+    const suivis=suiviCollegues&&!editId&&lignesSuivi
+      ?lignesSuivi.map(l=>Object.fromEntries(Object.entries(l).map(([k,v])=>[k,v.trim()])))
+      :null;
+    if(suivis?.some(l=>!l.ficheId&&(!l.prenom||!l.nom))){
+      setFormError('Renseignez le prénom et le nom de chaque nouveau collègue avant d’enregistrer.');
+      return;
+    }
     const alertes=alertesSaisie(entries,{...form,_id:form._id||editId||''},creneauUnique);
     if(alertes.length&&!window.confirm(alertes.join('\n')+'\n\nEnregistrer quand même ?'))return;
     const avant=editId&&(entries||[]).find(x=>x._id===editId);
@@ -2449,6 +2457,7 @@ function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefi
       // Application locale, sans relire le serveur : entreeSauvegardee (les
       // deux applis) et onSaved(isNew, entry) (NEWGEN).
       entreeSauvegardee({...entry,materiel:form.materiel||[]});
+      if(suivis)suiviCollegues.onSaved(entry,suivis);
       if(!editId)proposerICS([entry]);
       setCreneauUnique(null);
       nettoyerSaisie();onSaved(!editId,{...entry,materiel:form.materiel||[]});
@@ -2727,6 +2736,15 @@ function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefi
             CE('input',{type:'number',min:0,style:nStyle(),value:form.presents,placeholder:'0',onChange:e=>set('presents',e.target.value)}))
         )
       ),
+      suiviCollegues&&!editId&&CE('section',{style:secStyle,'aria-label':'Suivi des collègues'},
+        CE('label',{style:{display:'flex',gap:8,alignItems:'center',margin:0}},
+          CE('input',{type:'checkbox',checked:lignesSuivi!==null,disabled:saving,
+            onChange:e=>{
+              setLignesSuivi(e.target.checked?[{id:crypto.randomUUID()}]:null);
+              setFormError('');
+            }}),'Ajouter un suivi pour des collègues'),
+        lignesSuivi&&CE(suiviCollegues.Composant,{lignes:lignesSuivi,fiches:suiviCollegues.fiches,
+          onChange:setLignesSuivi,disabled:saving})),
       // Boutons
       formError&&CE('div',{style:{background:'#fff5f5',border:'2px solid #fc8181',borderRadius:10,padding:'10px 14px',marginBottom:10,color:'#c53030',fontSize:13,fontWeight:600,display:'flex',alignItems:'center',gap:8}},
         CE('span',{style:{fontSize:16}},'⚠️'),formError),
@@ -2899,7 +2917,7 @@ function lireLienRappel(){
   return {fragment,id,annee,volet};
 }
 
-function PanneauAtelier({panel,onClose,entries,onEntryUpdated,onRefresh,onEdit,onDuplicate,canDelete,onAskDelete,ongletInitial='detail'}){
+function PanneauAtelier({panel,onClose,entries,onEntryUpdated,onRefresh,onEdit,onDuplicate,canDelete,onAskDelete,rendreSuivi,ongletInitial='detail'}){
   const[panelStatut,setPanelStatut]=React.useState('');
   const[panelInscrits,setPanelInscrits]=React.useState('');
   const[panelPresents,setPanelPresents]=React.useState('');
@@ -2998,6 +3016,7 @@ function PanneauAtelier({panel,onClose,entries,onEntryUpdated,onRefresh,onEdit,o
           [['detail','📋 Détail'],['reporting','📊 Reporting']].map(([cle,lib])=>CE('button',{key:cle,type:'button',role:'tab','aria-selected':ongletVolet===cle,className:'sp-onglet'+(ongletVolet===cle?' actif':''),onClick:()=>setOngletVolet(cle)},lib))),
         CE('div',{className:'side-panel-body'},
           ongletVolet==='detail'&&CE(React.Fragment,null,
+          rendreSuivi&&rendreSuivi(panel),
           // v9.0 : Flux de clôture rapide — toujours visible
           CE('div',{className:'cloture-banner',style:{background:isRetard(panel)?'#fffbeb':'#f0f4ff',borderColor:isRetard(panel)?'#fcd34d':'#bfdbfe'}},
             CE('div',{className:'cloture-title',style:{color:isRetard(panel)?'#92400e':'#1e3a8a'}},isRetard(panel)?'⚠️ Atelier passé — à clôturer':'⚡ Changement rapide de statut'),
@@ -3294,7 +3313,7 @@ function BarreSelection({actif,setActif,sel,setSel,filtered}){
     CE('button',{type:'button',style:bouton,disabled:!!enCours,onClick:()=>{setSel(new Set());setActif(false);}},'Annuler'));
 }
 
-function VueHistorique({ouvertureRappel,onRappelOuvert,onOuvrirGestionOrdi,entries,onEdit,onDelete,onRefresh,onEntryUpdated,onDuplicate,initConseiller,onResetConseiller,canDelete,onChangeConseiller,suiviDemo}){
+function VueHistorique({ouvertureRappel,onRappelOuvert,onOuvrirGestionOrdi,entries,onEdit,onDelete,onRefresh,onEntryUpdated,onDuplicate,initConseiller,onResetConseiller,canDelete,onChangeConseiller,rendreSuivi}){
   const[search,setSearch]=React.useState('');
   // Ateliers pris dans un dépassement du stock d'ordinateurs à venir (comme
   // Gestion ordi ; plus de règle « Classe mobile unique » depuis le 05/10/2026) : « ⚠️ ordi » sur la tuile
@@ -3496,7 +3515,6 @@ function VueHistorique({ouvertureRappel,onRappelOuvert,onOuvrirGestionOrdi,entri
   // CLOTURE_PRESETS : défini globalement dans shared.js
 
   return CE('div',null,
-    suiviDemo,
     // KPI strip v2
     CE('div',{className:'kpi-strip-v2 kpi-histo'},
       CE('div',{className:'kpi-mini-v2',style:{'--kc':'var(--primary)'}},CE('b',null,CE(NombreAnime,{valeur:kpi.total})),CE('span',null,'Total')),
@@ -3719,7 +3737,7 @@ function VueHistorique({ouvertureRappel,onRappelOuvert,onOuvrirGestionOrdi,entri
       );
     })),
     // Side panel overlay
-    CE(PanneauAtelier,{panel,ongletInitial,onClose:closePanel,entries,onEntryUpdated,onRefresh,onEdit,onDuplicate,canDelete,onAskDelete:p=>setConfirmDel(p)}),
+    CE(PanneauAtelier,{panel,ongletInitial,onClose:closePanel,entries,onEntryUpdated,onRefresh,onEdit,onDuplicate,canDelete,rendreSuivi,onAskDelete:p=>setConfirmDel(p)}),
     // Confirmation suppression
     confirmDel&&CE('div',{style:{position:'fixed',inset:0,background:'rgba(0,0,0,.5)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:1000}},
       CE('div',{className:'card',style:{width:360}},

@@ -1,14 +1,14 @@
 # Chantiers en cours — ATELIERS_NEWGEN
 
-**Sandbox NEWGEN, 04/12/2026 — prototype du suivi des collègues (AG-071).** Dans
-Historique → Suivi des collègues, une démonstration permet de créer un atelier fictif,
-de rattacher des collègues de plusieurs fonctions à des fiches réutilisables et de
-suivre leurs suites. Depuis un atelier, rechercher une fiche par nom ou créer
-une fiche avec prénom, nom, fonction, service et site fictifs. Les essais vivent
-en mémoire dans la page. L'Historique réel
-et l'API ne reçoivent aucun de ces essais. Le stockage, les habilitations, la
-durée de conservation et la reprise de l'existant restent à arbitrer.
-Rejoué avec une API fictive dans Chromium à 1280 et 390 px.
+**Sandbox NEWGEN, 04/12/2026 — prototype du suivi des collègues (AG-071).**
+Dans Nouveau, la case « Ajouter un suivi pour des collègues » ouvre la saisie
+des fiches dans le formulaire One Shot. L'enregistrement de l'atelier dans
+l'API du bac à sable rattache les fiches après confirmation et ouvre le volet
+de l'atelier dans l'Historique. Les fiches fictives et leurs suites vivent
+uniquement en mémoire dans la page. Le stockage, les habilitations, la durée
+de conservation et la reprise de l'existant restent à arbitrer.
+Rejoué dans Chromium à 1280 et 390 px avec une API fictive, y compris le
+refus d'enregistrement et la reprise d'une fiche dans un deuxième atelier.
 
 État au **29/11/2026** — Garde-fou cache-busting, bases `main` NEWGEN `4714ad6` et NextStep
 `1032c44`. Tests locaux sous Node 20 (399 succès) et Playwright (94 succès). Les six suites PHP
