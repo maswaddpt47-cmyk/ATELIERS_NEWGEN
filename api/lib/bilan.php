@@ -6,6 +6,9 @@
 //   php ~/www/api/lib/bilan.php --mois=2026-09     un autre mois
 //   php ~/www/api/lib/bilan.php --test=adresse     un seul mail [TEST] à
 //                                                  cette adresse, rien d'autre
+//   php ~/www/api/lib/bilan.php --mois=AAAA-MM --chiffres
+//                                                  JSON de nombres seulement (AG-072),
+//                                                  ni mail ni journal : sert à la comparaison automatique
 //
 // Lancé le 5 de chaque mois par une tâche planifiée Alwaysdata (cron `0 8 5 * *`,
 // décalé du 1er au 5 le 03/11/2026 à la demande de l'utilisateur : laisser aux
@@ -34,16 +37,22 @@ const BILAN_VERIF_TEST = 'À vérifier avant l\'envoi automatique du 5 : soumett
 const BILAN_MOIS_FR = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 $test = null;
+$chiffres = false;   // --chiffres : JSON de nombres, rien n'est envoyé ni journalisé (AG-072)
 $mois = date('Y-m', strtotime('first day of last month'));
 foreach (array_slice($argv, 1) as $arg) {
     if (str_starts_with($arg, '--test=')) $test = substr($arg, 7);
     elseif (str_starts_with($arg, '--mois=')) $mois = substr($arg, 7);
+    elseif ($arg === '--chiffres') $chiffres = true;
     else {
         // Option inconnue : on s'arrête. Le 03/10/2026, un « --adresse » sans
         // « test= » a lancé un envoi réel toutes les 5 minutes.
-        fwrite(STDERR, "bilan : option inconnue (attendu --test=adresse ou --mois=AAAA-MM)\n");
+        fwrite(STDERR, "bilan : option inconnue (attendu --test=adresse, --mois=AAAA-MM ou --chiffres)\n");
         exit(1);
     }
+}
+if ($chiffres && $test !== null) {
+    fwrite(STDERR, "bilan : --chiffres ne se combine pas avec --test\n");
+    exit(1);
 }
 if ($test !== null && !filter_var($test, FILTER_VALIDATE_EMAIL)) {
     fwrite(STDERR, "bilan : adresse de test invalide\n");
@@ -176,6 +185,71 @@ function bilan_qualite(PDO $db, string $de, string $a): array
     return $q;
 }
 $qualite = bilan_qualite($db, $debut, $fin);
+
+// Chiffres du mail en JSON, nombres seulement (AG-072, 04/12/2026) : mêmes sections et mêmes clés que
+// outils/recompter-bilan.php (dépôt ateliers-backups), pour que le contrôle automatique compare clé à clé.
+// Aucun nom : conseillers C1… et partenaires P1… par rang (tri du mail). Valeurs prises dans les
+// variables du mail, jamais recalculées ici : ce qui est comparé est ce qui part.
+function bilan_mesures(array $c): array
+{
+    $officiels = ['Réalisé', 'Planifié', 'Annulé', 'Reporté', 'Non réalisé'];
+    $st = fn($k) => (int) ($c['statuts'][$k] ?? 0);
+    $autres = 0;
+    foreach ($c['statuts'] ?? [] as $k => $n) if (!in_array($k, $officiels, true)) $autres += (int) $n;
+    $m = ['total' => (int) $c['total'], 'realises' => $st('Réalisé'), 'planifies' => $st('Planifié'), 'annules' => $st('Annulé'),
+          'reportes' => $st('Reporté'), 'non_realises' => $st('Non réalisé'), 'statuts_autres' => $autres,
+          'inscrits' => (int) $c['inscrits'], 'presents' => (int) $c['presents'],
+          'taux_inscrits' => (int) $c['inscrits_taux'], 'taux_presents' => (int) $c['presents_taux']];
+    $m['taux_pct'] = $m['taux_inscrits'] > 0 ? round(100 * $m['taux_presents'] / $m['taux_inscrits']) : null;
+    return $m;
+}
+function bilan_json(string $mois, string $aujourdhui, array $ce, array $prec, array $parConseiller, array $parPartenaire, int $enRetard, int $aVenir, array $qualite): string
+{
+    $o = ['version' => 1, 'mois' => (int) str_replace('-', '', $mois), 'date_calcul_paris' => (int) str_replace('-', '', $aujourdhui)];
+    $o['mois_demande'] = bilan_mesures($ce);
+    $o['mois_precedent'] = bilan_mesures($prec);
+    $o['ecarts'] = [];
+    foreach (['total', 'realises', 'planifies', 'annules', 'reportes', 'non_realises', 'inscrits', 'presents'] as $k) $o['ecarts'][$k] = $o['mois_demande'][$k] - $o['mois_precedent'][$k];
+    $o['conseillers'] = new stdClass();   // $parConseiller est déjà trié par nom (tri du mail)
+    foreach (array_values($parConseiller) as $i => $c) $o['conseillers']->{'C' . ($i + 1)} = bilan_mesures($c);
+    // Ordre des partenaires du mail ; départage par le nom pour être déterministe, une égalité reste déclarée ambiguë.
+    ksort($parPartenaire, SORT_STRING | SORT_FLAG_CASE);
+    uasort($parPartenaire, fn($x, $y) => ($y['statuts']['Réalisé'] ?? 0) <=> ($x['statuts']['Réalisé'] ?? 0) ?: $y['total'] <=> $x['total']);
+    $effectifs = [];
+    foreach ($parPartenaire as $c) { $k = ($c['statuts']['Réalisé'] ?? 0) . ':' . $c['total']; $effectifs[$k] = ($effectifs[$k] ?? 0) + 1; }
+    $o['partenaires'] = new stdClass();
+    foreach (array_values($parPartenaire) as $i => $c) {
+        $m = bilan_mesures($c);
+        $m['rang_ambigu'] = (int) ($effectifs[($c['statuts']['Réalisé'] ?? 0) . ':' . $c['total']] > 1);
+        $o['partenaires']->{'P' . ($i + 1)} = $m;
+    }
+    $q = $qualite + ['realises' => 0, 'fiches' => 0, 'objectif' => [], 'difficultes' => [], 'suite' => [], 'avis' => []];
+    $o['qualite'] = ['realises' => (int) $q['realises'], 'fiches' => (int) $q['fiches']];
+    $cles = ['objectif' => ['Oui' => 'oui', 'Partiellement' => 'partiellement', 'Non' => 'non'],
+             'difficultes' => ['Matériel' => 'materiel', 'Connexion' => 'connexion', 'Niveau hétérogène' => 'niveau_heterogene', 'Absences' => 'absences', 'Autre' => 'autre'],
+             'suite' => ['Nouvel atelier' => 'nouvel_atelier', 'Orientation' => 'orientation', 'Rien' => 'rien']];
+    foreach ($cles as $champ => $liste) foreach ($liste as $libelle => $cle) $o['qualite'][$champ . '_' . $cle] = (int) ($q[$champ][$libelle] ?? 0);
+    $av = $q['avis'] + ['n' => 0, 'ateliers' => 0, 'attentes' => null, 'clarte' => null, 'attentes_n' => 0, 'clarte_n' => 0, 'aise_oui' => 0, 'aise_n' => 0, 'autonomie_oui' => 0, 'autonomie_n' => 0];
+    $o['avis'] = ['nombre' => (int) $av['n'], 'ateliers' => (int) $av['ateliers'],
+        'attentes_reponses' => (int) $av['attentes_n'], 'clarte_reponses' => (int) $av['clarte_n'],
+        'aise_oui' => (int) $av['aise_oui'], 'aise_reponses' => (int) $av['aise_n'],
+        'autonomie_oui' => (int) $av['autonomie_oui'], 'autonomie_reponses' => (int) $av['autonomie_n'],
+        'attentes_moyenne_sur_5' => $av['attentes'] === null ? null : round((float) $av['attentes'], 1),
+        'clarte_moyenne_sur_5' => $av['clarte'] === null ? null : round((float) $av['clarte'], 1)];
+    foreach (['aise', 'autonomie'] as $k) { $o['avis'][$k . '_base'] = (int) $av['n']; $o['avis'][$k . '_sans_reponse'] = (int) $av['n'] - (int) $av[$k . '_n']; }
+    $o['attention'] = ['planifies_passes' => $enRetard, 'planifies_mois_suivant' => $aVenir];
+    // Barrière de sortie : des nombres et rien d'autre (la sortie finit dans des journaux de tâches).
+    $verifier = function ($v) use (&$verifier): void {
+        if (is_array($v) || is_object($v)) { foreach ($v as $x) $verifier($x); }
+        elseif ($v !== null && !is_int($v) && !is_float($v)) throw new RuntimeException('chiffres : valeur non numérique');
+    };
+    $verifier($o);
+    return json_encode($o, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
+}
+if ($chiffres) {
+    echo bilan_json($mois, $aujourdhui, $ce, $prec, $parConseiller, $parPartenaire, $enRetard, $aVenir, $qualite), "\n";
+    exit(0);   // ni mail ni journal
+}
 
 // Mail : sujet, texte, HTML. Tout ce qui vient de la base est échappé.
 function bilan_mail(string $mois, array $ce, array $prec, array $parConseiller, array $parPartenaire, int $enRetard, int $aVenir, bool $test, array $qualite = []): array

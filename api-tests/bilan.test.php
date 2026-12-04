@@ -113,6 +113,29 @@ verifier($code === 1 && $mails() === [] && str_contains($sortie, 'pas encore ter
 [$code] = $lancer('--mois=2026-13');
 verifier($code === 1, 'mois invalide : refusé');
 
+// Sortie --chiffres (AG-072) : nombres seulement, mêmes clés que le recomptage indépendant, rien n'est envoyé ni journalisé.
+echo "Sortie --chiffres\n";
+array_map('unlink', glob("$tmp/mails/*.txt") ?: []);
+$avantJournal = (int) $db->query("SELECT COUNT(*) FROM journal")->fetchColumn();
+[$code, $sortie] = $lancer('--mois=2026-09 --chiffres');
+$j = json_decode($sortie, true);
+verifier($code === 0 && is_array($j) && $mails() === [], '--chiffres : un JSON valide, aucun mail');
+verifier((int) $db->query("SELECT COUNT(*) FROM journal")->fetchColumn() === $avantJournal, '--chiffres : rien écrit au journal');
+verifier(!preg_match('/Alice|Bruno|Sophie|CAF|MSA|example\.org/', $sortie), '--chiffres : aucun nom ni adresse (conseillers et partenaires par rang)');
+$md = $j['mois_demande'] ?? [];
+verifier(($md['total'] ?? null) === 4 && ($md['realises'] ?? null) === 2 && ($md['planifies'] ?? null) === 1 && ($md['annules'] ?? null) === 1 && ($md['statuts_autres'] ?? null) === 0, '--chiffres : statuts du mois (4 dont 2 réalisés, 1 planifié, 1 annulé)');
+verifier(($md['inscrits'] ?? null) === 10 && ($md['presents'] ?? null) === 8 && ($md['taux_pct'] ?? null) == 80, '--chiffres : inscrits 10, présents 8, taux 80');
+verifier(($j['mois_precedent']['total'] ?? null) === 1 && ($j['mois_precedent']['taux_pct'] ?? null) == 40 && ($j['ecarts']['total'] ?? null) === 3 && ($j['ecarts']['realises'] ?? null) === 1, '--chiffres : mois précédent et écarts (+3 au total, +1 réalisé)');
+verifier(($j['conseillers']['C1']['total'] ?? null) === 3 && ($j['conseillers']['C1']['presents'] ?? null) === 8 && ($j['conseillers']['C2']['realises'] ?? null) === 1 && !isset($j['conseillers']['C3']), '--chiffres : deux conseillers par rang, un atelier co-animé compte pour chacun');
+verifier(($j['partenaires']['P1']['realises'] ?? null) === 2 && ($j['partenaires']['P2']['total'] ?? null) === 2 && ($j['partenaires']['P1']['rang_ambigu'] ?? null) === 0, '--chiffres : partenaires par rang décroissant, sans égalité');
+verifier(($j['qualite']['fiches'] ?? null) === 1 && ($j['qualite']['objectif_oui'] ?? null) === 1 && ($j['qualite']['difficultes_connexion'] ?? null) === 1 && ($j['qualite']['suite_rien'] ?? null) === 0, '--chiffres : fiches bilan comptées par choix');
+verifier(($j['avis']['nombre'] ?? null) === 3 && ($j['avis']['attentes_reponses'] ?? null) === 2 && ($j['avis']['attentes_moyenne_sur_5'] ?? null) == 4.5 && ($j['avis']['aise_sans_reponse'] ?? null) === 1, '--chiffres : avis, moyenne 4,5 sur 2 réponses, 1 sans réponse');
+verifier(($j['attention']['planifies_passes'] ?? null) === 1 && ($j['attention']['planifies_mois_suivant'] ?? null) === 1, '--chiffres : points d\'attention');
+[$code, $sortie] = $lancer('--mois=2026-09 --chiffres --test=moi@example.org');
+verifier($code === 1 && $mails() === [], '--chiffres avec --test : refusé, aucun envoi');
+[$code, $sortie] = $lancer('--mois=' . date('Y-m') . ' --chiffres');
+verifier($code === 1 && $mails() === [], '--chiffres sur le mois en cours : refusé');
+
 // Taux de présence (règle du 20/10/2026, identique à utils.js et logic.js) :
 // un atelier réalisé dont les présents ne sont pas saisis sort du taux au lieu
 // d'être compté à 0 présent. Novembre : 8 inscrits / 6 présents, plus 4 inscrits
@@ -137,6 +160,17 @@ array_map('unlink', glob("$tmp/mails/*.txt"));
 $t = ($mails())[0] ?? '';
 verifier($code === 0 && str_contains($t, 'Réalisés : 2 ') && str_contains($t, '- — : 2 réalisé(s) sur 2') && str_contains($t, 'Alice : 2 réalisé(s) sur 2'), 'statut en minuscules et partenaire vide / « — » : 2 réalisés comptés');
 
+// --chiffres : base du taux (présents non saisis hors du taux, totaux inchangés) et tri des conseillers par nom.
+echo "Sortie --chiffres : base du taux et tri\n";
+[$code, $sortie] = $lancer('--mois=2026-06 --chiffres');
+$j = json_decode($sortie, true);
+verifier($code === 0 && ($j['mois_demande']['inscrits'] ?? null) === 12 && ($j['mois_demande']['presents'] ?? null) === 6 && ($j['mois_demande']['taux_inscrits'] ?? null) === 8 && ($j['mois_demande']['taux_presents'] ?? null) === 6 && ($j['mois_demande']['taux_pct'] ?? null) == 75, '--chiffres : totaux 12 / 6, base du taux 8 / 6, taux 75 (pas 50)');
+$ins->execute(['v1', 'Réalisé', '2026-04-06', 'Zoé', 'CAF', 5, 5]);
+$ins->execute(['v2', 'Réalisé', '2026-04-13', 'Zoé', 'CAF', 4, 4]);
+$db->exec("UPDATE ateliers SET co_animateur = 'Anna' WHERE id = 'v1'");
+[$code, $sortie] = $lancer('--mois=2026-04 --chiffres');
+$j = json_decode($sortie, true);
+verifier($code === 0 && ($j['conseillers']['C1']['total'] ?? null) === 1 && ($j['conseillers']['C2']['total'] ?? null) === 2, '--chiffres : conseillers triés par nom (Anna, co-animatrice seule, avant Zoé)');
 $db->exec('DROP DATABASE ateliers_test_bilan');
 exec('rm -rf ' . escapeshellarg($tmp));
 
