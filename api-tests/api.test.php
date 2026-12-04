@@ -276,6 +276,20 @@ $r = appel(['action' => 'saveEntry'], $T + ['entry' => json_encode($maj)]);   //
 $e = $lire('entry_1');
 verifier($r === ['ok' => true, '_id' => 'entry_1'] && $nb() === $avant, 'mise à jour rejouée : pas de doublon');
 verifier($e['statut'] === 'Réalisé' && $e['presents'] === 5 && $e['_n'] === 2 && $e['materiel'] === ['Ordinateur', 'Tablette'], 'mise à jour : champs, numéro conservé, matériel remplacé');
+// Inscrits alignés sur les présents (04/12/2026) : règle serveur, quelle que soit la voie d'écriture.
+$al = fn(string $id, $ins, $pre) => ['_id' => $id, 'statut' => 'Réalisé', 'date' => '2026-11-03', 'conseiller' => 'Conseiller Test', 'inscrits' => $ins, 'presents' => $pre];
+appel(['action' => 'saveEntry'], $T + ['entry' => json_encode($al('al_1', 4, 9))]);
+appel(['action' => 'saveEntry'], $T + ['entry' => json_encode($al('al_2', 10, 6))]);
+appel(['action' => 'saveEntry'], $T + ['entry' => json_encode($al('al_3', '', 7))]);
+appel(['action' => 'saveEntry'], $T + ['entry' => json_encode($al('al_4', 0, 3))]);
+appel(['action' => 'saveEntry'], $T + ['entry' => json_encode($al('al_5', 5, 5))]);
+appel(['action' => 'saveMany'], $T + ['entries' => json_encode([$al('al_6', 2, 8), $al('al_7', 12, 1)])]);
+verifier($lire('al_1')['inscrits'] === 9 && $lire('al_1')['presents'] === 9, 'inscrits 4, présents 9 : les inscrits passent à 9 (saveEntry)');
+verifier($lire('al_2')['inscrits'] === 10 && $lire('al_5')['inscrits'] === 5, 'présents inférieurs ou égaux aux inscrits : rien ne change');
+verifier($lire('al_3')['inscrits'] === '' && $lire('al_3')['presents'] === 7, 'inscrits vides : jamais inventés');
+verifier($lire('al_4')['inscrits'] === 3, 'inscrits à 0 et 3 présents : inscrits portés à 3');
+verifier($lire('al_6')['inscrits'] === 8 && $lire('al_7')['inscrits'] === 12, 'saveMany : la règle s\'applique à chaque atelier du lot');
+$db->exec("DELETE FROM ateliers WHERE id LIKE 'al\\_%'");
 $r = appel(['action' => 'saveEntry'], $T + ['entry' => json_encode(['_id' => 'entry_x', 'date' => '24/09/2026'])]);
 verifier($r['ok'] === false && str_contains($r['error'], 'date') && $lire('entry_x') === null, 'date invalide : refusée, rien écrit');
 $r = appel(['action' => 'saveEntry'], $T + ['entry' => json_encode(['_id' => "x\r\nEND:VEVENT", 'date' => '2026-11-02'])]);

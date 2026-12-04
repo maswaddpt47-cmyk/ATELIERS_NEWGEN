@@ -328,6 +328,11 @@ function api_valider_atelier(array $d, ?string &$err): ?array
     // Le champ n'est plus saisi ; un client d'avant qui l'envoie est corrigé.
     // Sans horaire (anciens ateliers) : la valeur envoyée est gardée.
     if (($l['horaire'] ?? null) !== null) $l['ampm'] = (int) substr($l['horaire'], 0, 2) < 12 ? 'AM' : 'PM';
+    // Inscrits alignés sur les présents (04/12/2026, règle de l'utilisateur : les collègues ne corrigeaient pas, d'où des
+    // taux > 100 %). Quand les deux sont des nombres et que les présents dépassent les inscrits, les inscrits prennent la
+    // valeur des présents. Ici, donc pour toute voie d'écriture (saveEntry, saveMany, import, statut groupé, page en
+    // cache) ; l'écran applique la même règle avant l'envoi (alignerInscrits, utils.js). Un champ vide n'est jamais inventé.
+    if (($l['inscrits'] ?? null) !== null && ($l['presents'] ?? null) !== null && $l['presents'] > $l['inscrits']) $l['inscrits'] = $l['presents'];
     // Fiche bilan (AG-020) : absente de l'envoi → inchangée (client en cache).
     if (array_key_exists('fiche_bilan', $d)) {
         $b = api_bilan_valide($d['fiche_bilan'], $err);
