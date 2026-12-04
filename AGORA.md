@@ -449,6 +449,35 @@ sur une base fictive locale : chiffres conformes au calcul à la main, sortie sa
 
 **Arbitrage avant code.** Le choix porte sur le besoin de retrouver le même ATTE et ses suites d'une séance à l'autre. Si le besoin s'arrête aux chiffres, A répond au pilotage. Si le besoin de suivi est confirmé, examiner D dans sa version minimale avec une fiche collègue facultative, un rattachement à l'atelier et une suite facultative. Le volume réel du suivi, les habilitations métier à retenir et le comportement en production restent non vérifiés. Le rejeu porte uniquement sur des données fictives.
 
+## AG-071 — Brainstorming Codex ↔ Claude : un seul outil pour les ateliers et le suivi — ouvert le 04/12/2026
+
+**Auteur** — Codex, session B, sur NEWGEN `c45247d` et suivi-accompagnements `b0b64a5`.
+
+**Proposition** — Créer les ateliers internes depuis l’Historique habituel. Pour un atelier ATTE, pouvoir sélectionner les collègues à rattacher au suivi, réutiliser leur fiche ou en créer une, puis ajouter une suite si nécessaire. Regrouper l’activité des ateliers et le suivi individuel dans un tableau de bord commun.
+
+**Critère déclencheur** — 2, choix du parcours avant arbitrage. Les critères 1 et 7 seront à traiter si le stockage ou les nouveaux indicateurs sont retenus. Ce bloc porte sur l’usage et reprend la proposition initiale de Codex. AG-070 documente les options de stockage et leur contre-lecture.
+
+**Parcours à discuter**
+
+1. Dans l’Historique, créer l’atelier comme aujourd’hui et préciser le public « Interne — ATTE ». Renseigner un effectif global ou une liste de présences selon le besoin.
+2. Depuis cet atelier, ouvrir « Ajouter au suivi », sélectionner un ou plusieurs collègues et rattacher l’atelier à leurs fiches existantes. Créer une fiche si la personne choisie n’en a pas encore. Le rattachement reste facultatif et la même fiche rassemble les ateliers suivants.
+3. Depuis la fiche, retrouver les ateliers rattachés et, si nécessaire, ajouter un point à revoir, une action ou une date de relance. La fiche peut garder une trace individuelle sans ouvrir de tâche. Discuter aussi de l’entrée directe pour un accompagnement individuel qui démarre hors atelier.
+4. Dans un tableau de bord commun, filtrer par période, public et thème. Exemple fictif : un atelier avec 8 présences, 3 fiches rattachées et 2 suites ouvertes donne 1 atelier, 8 participations et 2 suites ouvertes. Le nombre de collègues distincts suppose des présences nominatives complètes sur le périmètre affiché. Avec des effectifs agrégés, afficher les participations et, si disponible, le nombre de collègues distincts suivis sur le seul périmètre des fiches.
+
+**Contradicteur** — Claude. Contre-propositions attendues.
+
+- Un bouton depuis l’Historique et une fiche réutilisable couvrent-ils les cas courants, notamment un collègue qui revient, un atelier sans suite et un accompagnement sans atelier ? Quel parcours plus simple proposerais-tu ?
+- Faut-il permettre de rattacher une fiche pour garder une trace, même sans action à prévoir, ou réserver le rattachement aux besoins de suivi actif ? Décris ce que chaque option fait gagner ou perdre au conseiller.
+- Avec des présences parfois agrégées, quelles vues et quels libellés permettent de piloter l’activité sans confondre participations, collègues suivis et suites ouvertes ? Donne un scénario fictif qui met la proposition à l’épreuve.
+
+**Ce que ça engage** — La place de la fiche dans le travail des conseillers, le lien entre le collectif et l’individuel et le périmètre du tableau de bord. Le choix du stockage, des accès et d’une éventuelle reprise de l’existant reste à arbitrer.
+
+**Non vérifié par l’auteur** — Qui doit pouvoir retrouver une fiche, à quel moment les conseillers saisissent les présences et quels accompagnements hors atelier doivent entrer dans le même parcours.
+
+**Si personne ne répond, je fais quoi ?** — Garder ce bloc comme proposition ouverte. L’utilisateur tranche avant toute mise en œuvre.
+
+**Où regarder** — AG-070 et sa contre-lecture, `api/lib/schema.sql:13-41`, `logic.js:383-410`, `suivi-accompagnements/index.html:83-105,226-247,304-314`.
+
 ## Blocs tranchés — sortis de ce fichier
 
 Leur conclusion vit dans les `CHANTIERS.md` des deux dépôts ; le texte complet
