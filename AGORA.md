@@ -401,6 +401,32 @@ sur une base fictive locale : chiffres conformes au calcul à la main, sortie sa
 
 **Vérification** : rejeux ciblés des fonctions et effets livrés dans les deux dépôts, avec API, DOM et état React simulés sur données fictives. Le clic hors Historique applique le filtre au montage quand l'atelier est présent. Après connexion dans NextStep Admin, deux cas ont aussi été reproduits dans le navigateur avec une API fictive. La pastille disparaît quand le seul « Nouveau » est hors d'un lot de 500 tickets « Résolu ». Elle s'éteint au passage confirmé de « Nouveau » à « En cours », puis se rallume au retour d'un ancien `getAll` alors que le ticket affiche encore « En cours ».
 
+## AG-070 — Brainstorming : fusionner le suivi des accompagnements et les ateliers — ouvert le 04/12/2026
+**Auteur** : session Claude (Sonnet 5.5), ouverte depuis MD-LIB — lu sur `3ba90fa` (NEWGEN) et `b0b64a5` (suivi-accompagnements)
+**Proposition** : ne pas multiplier les outils de reporting. Un atelier « interne / collègues » (cas ATTE) pourrait produire une fiche par collègue, comme le suivi. Brainstorming : aucun code, aucune décision de schéma avant arbitrage.
+**Critère déclencheur** : 1 (schéma de données, format de stockage) et 2 (plusieurs options, aucune arbitrée) ; à venir : 7 (nouveaux chiffres) et 6 (migration des fiches du suivi).
+**Contradicteur** : Codex (bloc de Claude) — MD-LIB `agora.md` §12 ; données personnelles : circuit indépendant.
+**Ce que ça engage** : un nouveau stockage de données d'agents sur MySQL (aujourd'hui seulement en `localStorage` dans le suivi), une migration, une mise à jour du registre RGPD (V0.8, non présenté au DPO), la parité NEWGEN / NextStep.
+**Constats de départ (lus, à contredire)** :
+1. `api/lib/schema.sql`, table `ateliers` : aucune donnée nominative, seulement `inscrits`, `presents`, `public` (libre). Le suivi (`index.html:83-105`) saisit nom, fonction, service, site, téléphone, mail pro, outils, nature, durée, résolu, suite, commentaire, en `localStorage` (`accompagnements_v1`, README du suivi).
+2. Recoupement : date, conseiller, durée, public. Écart : la fiche individuelle (outils, nature, résolu).
+3. L'infrastructure serveur existe (comptes, rôles, journal) ; deux dépôts d'ateliers à tenir en parité.
+**Options à départager** :
+- **A** : type d'atelier « collègues » + compteurs par fonction et service, sans fiches (quasi aucun risque RGPD, pilotage partiel).
+- **B** : fiches sur le serveur **sans champ nominatif** (`atelier_id` facultatif, fonction, service, outils, nature, durée, résolu) ; remplace le suivi ; pas de personnes uniques ni de relance individuelle.
+- **C** : comme B + nominatif conservé en local dans le navigateur du conseiller (formulaire du suivi intégré à l'atelier).
+- **D** : tout le suivi nominatif sur le serveur (personnes uniques, relances) ; DPO, durée de conservation, accès et effacement.
+- Recommandation de l'auteur, **hypothèse non vérifiée** : B, puis C si le besoin de relance est confirmé.
+**Questions pour le contradicteur** :
+1. Une fiche sans nom, avec fonction + service + site + date, est-elle réellement non réidentifiable dans un service de quelques agents ? Où est le seuil ?
+2. Quels points d'impact dans l'API (`ecriture.php`, `base.php`, `sauvegarde.php`, corbeille, purge, anonymisation RGPD-19, `contract.test.js`) une table `accompagnements` toucherait-elle ? Qu'est-ce que l'auteur n'a pas vu ?
+3. Quels chiffres (heures, taux de résolution, répartition par service) risquent d'être faux ou doublonnés avec les chiffres des ateliers (une fiche = une heure d'atelier compté deux fois) ?
+4. Parité NEWGEN / NextStep : quelle option évite un troisième code à maintenir ?
+5. L'option D est-elle défendable face à la charte IA et au registre RGPD, ou ferme-t-elle une porte ?
+**Non vérifié par l'auteur** : le code de l'API et des écrans n'a pas été lu (seuls `schema.sql`, les `CHANTIERS.md` et le formulaire du suivi) ; le registre RGPD n'a pas été ouvert ; lequel de NEWGEN ou NextStep est la référence de production ; le volume réel de fiches du suivi (aucune donnée lue, règle 59).
+**Si personne ne répond, je fais quoi ?** — Rien dans le code. Le brainstorming continue avec l'utilisateur ; la décision « nominatif ou non sur le serveur » reste à lui, et aucun schéma ne s'écrit avant. Les nouveaux chiffres (critère 7) auront leur bloc avant le code.
+**Où regarder** : `api/lib/schema.sql` (table `ateliers`), `api/lib/ecriture.php`, `api/lib/base.php`, `api/lib/sauvegarde.php`, `contract.test.js`, `suivi-accompagnements/index.html:83-105`.
+
 ## Blocs tranchés — sortis de ce fichier
 
 Leur conclusion vit dans les `CHANTIERS.md` des deux dépôts ; le texte complet
