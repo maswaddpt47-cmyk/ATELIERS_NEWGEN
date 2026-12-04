@@ -247,11 +247,9 @@ function VueLoginIndex({conseillers,onSuccess}){
   );
 }
 
-const COLLEGUES_DEMO = [
-  {id:'demo-a', nom:'Collègue démo A', fonction:'ATTEE'},
-  {id:'demo-b', nom:'Collègue démo B', fonction:'Agent administratif'},
-  {id:'demo-c', nom:'Collègue démo C', fonction:'Agent technique'}
-];
+function nomCollegueDemo(collegue){
+  return collegue.prenom+' '+collegue.nom;
+}
 
 function donneesSuiviColleguesDemo(){
   const annee=todayLocal().slice(0,4);
@@ -260,22 +258,34 @@ function donneesSuiviColleguesDemo(){
       {id:'atelier-demo-1', titre:'Messagerie professionnelle', date:annee+'-01-15', presents:8},
       {id:'atelier-demo-2', titre:'Organisation des fichiers', date:annee+'-02-12', presents:6}
     ],
+    collegues:[
+      {id:'demo-a', prenom:'Lina', nom:'FICTIF', fonction:'ATTEE', service:'Éducation', site:'Collège de démonstration'},
+      {id:'demo-b', prenom:'Noé', nom:'EXEMPLE', fonction:'Agent administratif', service:'Ressources', site:'Site de démonstration'},
+      {id:'demo-c', prenom:'Camille', nom:'DÉMONSTRATION', fonction:'Agent technique', service:'Bâtiments', site:'Atelier de démonstration'}
+    ],
     fiches:{'demo-a':{ateliers:['atelier-demo-1'], suites:[{titre:'Revoir les règles de classement', terminee:false}]}}
   };
 }
 
 function VueSuiviColleguesDemo({donnees,onChange}){
   const [ouvert,setOuvert]=React.useState(false);
-  const [atelierId,setAtelierId]=React.useState(null);
+  const [atelierId,setAtelierId]=React.useState(()=>donnees.ateliers[0]?.id??null);
   const [ficheId,setFicheId]=React.useState(null);
   const [selection,setSelection]=React.useState([]);
+  const [recherche,setRecherche]=React.useState('');
+  const [creationFiche,setCreationFiche]=React.useState(false);
   const [message,setMessage]=React.useState('');
-  const {ateliers,fiches}=donnees;
+  const {ateliers,collegues,fiches}=donnees;
   const atelier=ateliers.find(a=>a.id===atelierId);
-  const collegue=COLLEGUES_DEMO.find(c=>c.id===ficheId);
+  const collegue=collegues.find(c=>c.id===ficheId);
   const fiche=fiches[ficheId];
-  const fichesLiees=COLLEGUES_DEMO.filter(c=>fiches[c.id]?.ateliers.includes(atelierId));
-  const choix=COLLEGUES_DEMO.filter(c=>!fichesLiees.includes(c));
+  const fichesLiees=collegues.filter(c=>fiches[c.id]?.ateliers.includes(atelierId));
+  const choix=collegues.filter(c=>!fichesLiees.includes(c));
+  const termes=stripAccents(recherche.trim()).split(/\s+/).filter(Boolean);
+  const choixFiltres=choix.filter(c=>{
+    const texte=stripAccents([c.prenom,c.nom,c.fonction,c.service,c.site].join(' '));
+    return termes.every(t=>texte.includes(t));
+  });
   const participations=ateliers.reduce((total,a)=>total+a.presents,0);
   const suitesOuvertes=Object.values(fiches).reduce((total,f)=>total+f.suites.filter(s=>!s.terminee).length,0);
   const bouton=(texte,onClick,props={})=>CE('button',{type:'button',className:'btn btn-secondary btn-sm',onClick,...props},texte);
@@ -286,6 +296,8 @@ function VueSuiviColleguesDemo({donnees,onChange}){
   function ouvrirAtelier(id){
     setAtelierId(id);
     setSelection([]);
+    setRecherche('');
+    setCreationFiche(false);
     setMessage('');
   }
 
@@ -317,6 +329,28 @@ function VueSuiviColleguesDemo({donnees,onChange}){
     setMessage(ids.length===1?'Atelier rattaché à la fiche.':`Atelier rattaché à ${ids.length} fiches.`);
   }
 
+  function creerFiche(event){
+    event.preventDefault();
+    if(!atelier) return;
+    const form=new FormData(event.currentTarget);
+    const lire=champ=>String(form.get(champ)).trim();
+    const prenom=lire('prenom');
+    const nom=lire('nom');
+    if(!prenom||!nom){
+      setMessage('Renseignez le prénom et le nom du collègue fictif.');
+      return;
+    }
+    const nouveau={id:crypto.randomUUID(),prenom,nom,fonction:lire('fonction'),service:lire('service'),site:lire('site')};
+    onChange(d=>({
+      ...d,
+      collegues:[...d.collegues,nouveau],
+      fiches:{...d.fiches,[nouveau.id]:{ateliers:[atelier.id],suites:[]}}
+    }));
+    setCreationFiche(false);
+    setFicheId(nouveau.id);
+    setMessage('Fiche créée et rattachée pour '+nomCollegueDemo(nouveau)+'.');
+  }
+
   function ajouterSuite(event){
     event.preventDefault();
     const titre=String(new FormData(event.currentTarget).get('suite')).trim();
@@ -342,6 +376,7 @@ function VueSuiviColleguesDemo({donnees,onChange}){
       bouton(ouvert?'Fermer le prototype':'Essayer le prototype',()=>setOuvert(v=>!v),{'aria-expanded':ouvert,'aria-controls':'suivi-collegues-demo-contenu'})),
     ouvert&&CE('div',{id:'suivi-collegues-demo-contenu',style:grille},
       CE('p',null,'Bac à sable. Utilisez des données fictives. Les essais sont effacés au rechargement.'),
+      CE('p',null,'Choisissez un atelier pour rattacher un collègue ou créer sa fiche.'),
       CE('dl',{className:'kpi-strip-v2',style:{margin:0}},
         [['Ateliers internes',ateliers.length],['Participations',participations],
           ['Collègues suivis',Object.keys(fiches).length],['Suites ouvertes',suitesOuvertes]].map(([label,valeur])=>
@@ -360,23 +395,38 @@ function VueSuiviColleguesDemo({donnees,onChange}){
           CE('span',null,`${fmtDate(a.date)} · ${a.presents} présent(s)`)))),
       atelier&&CE('section',{style:grille,'aria-labelledby':'suivi-atelier-demo'},
         CE('h3',{id:'suivi-atelier-demo'},atelier.titre),
+        CE('div',null,bouton(creationFiche?'Fermer le formulaire':'Créer une fiche collègue',()=>{
+          setCreationFiche(v=>!v);
+          setMessage('');
+        },{'aria-expanded':creationFiche,className:creationFiche?'btn btn-secondary btn-sm':'btn btn-primary btn-sm'})),
+        creationFiche&&CE('form',{onSubmit:creerFiche,autoComplete:'off',style:grille,'aria-label':'Nouvelle fiche collègue'},
+          CE('p',null,'La fiche sera rattachée à cet atelier. Saisissez une identité fictive.'),
+          [['prenom','Prénom',true],['nom','Nom',true],['fonction','Fonction'],['service','Service'],['site','Site']].map(([champ,label,requis])=>
+            CE('label',{key:champ},label,CE('input',{name:champ,required:!!requis,maxLength:80,style:{width:'100%'}}))),
+          CE('div',null,action('Créer et rattacher la fiche'))),
         CE('form',{onSubmit:rattacher},
           CE('fieldset',{style:{padding:8}},
-            CE('legend',null,'Collègues à rattacher'),
-            choix.length?choix.map(c=>CE('label',{key:c.id,style:rangee},
+            CE('legend',null,'Rattacher un collègue'),
+            choix.length>0&&CE('label',null,'Rechercher un collègue',
+              CE('input',{type:'search',value:recherche,onChange:e=>setRecherche(e.target.value),style:{width:'100%'}})),
+            choixFiltres.map(c=>CE('label',{key:c.id,style:rangee},
               CE('input',{type:'checkbox',checked:selection.includes(c.id),onChange:e=>{
                 const coche=e.target.checked;
                 setSelection(s=>coche?[...s,c.id]:s.filter(id=>id!==c.id));
-              }}),`${c.nom} · ${c.fonction} · ${fiches[c.id]?'Fiche existante':'Nouvelle fiche'}`)):
-              CE('p',null,'Toutes les fiches fictives sont rattachées.'),
+              }}),[nomCollegueDemo(c),c.fonction,c.service,c.site,fiches[c.id]?'Fiche existante':'Nouvelle fiche'].filter(Boolean).join(' · '))),
+            !choixFiltres.length&&CE('p',null,choix.length?'Aucun collègue trouvé.':'Tous les collègues de la démonstration sont déjà rattachés.'),
+            selection.length>0&&CE('p',null,`${selection.length} collègue(s) sélectionné(s)`),
             action('Ajouter au suivi',!selection.length))),
         CE('p',{role:'status'},message),
-        fichesLiees.length>0&&CE('div',{style:rangee},'Fiches rattachées :',
-          fichesLiees.map(c=>bouton(c.nom,()=>setFicheId(c.id),{key:c.id,'aria-pressed':ficheId===c.id})))),
-      Object.keys(fiches).length>0&&CE('div',{style:rangee},'Retrouver une fiche :',
-        COLLEGUES_DEMO.filter(c=>fiches[c.id]).map(c=>bouton(c.nom,()=>setFicheId(c.id),{key:c.id,'aria-pressed':ficheId===c.id}))),
+        fichesLiees.length>0&&CE('div',{style:rangee},'Fiches rattachées',
+          fichesLiees.map(c=>bouton(nomCollegueDemo(c),()=>setFicheId(c.id),{key:c.id,'aria-pressed':ficheId===c.id})))),
+      Object.keys(fiches).length>0&&CE('div',{style:rangee},'Retrouver une fiche',
+        collegues.filter(c=>fiches[c.id]).map(c=>bouton(nomCollegueDemo(c),()=>setFicheId(c.id),{key:c.id,'aria-pressed':ficheId===c.id}))),
       fiche&&CE('section',{style:grille,'aria-labelledby':'suivi-fiche-demo'},
-        CE('h3',{id:'suivi-fiche-demo'},collegue.nom+' · '+collegue.fonction),
+        CE('h3',{id:'suivi-fiche-demo'},nomCollegueDemo(collegue)),
+        CE('dl',{style:grille},[['Fonction',collegue.fonction],['Service',collegue.service],['Site',collegue.site]]
+          .filter(([,valeur])=>valeur).map(([label,valeur])=>CE('div',{key:label,style:rangee},CE('dt',null,label),CE('dd',null,valeur)))),
+        CE('h4',null,'Ateliers rattachés'),
         CE('ul',null,ateliers.filter(a=>fiche.ateliers.includes(a.id)).map(a=>CE('li',{key:a.id},a.titre+' · '+fmtDate(a.date)))),
         CE('h4',null,'Suites'),
         fiche.suites.length?CE('ul',null,fiche.suites.map((s,i)=>CE('li',{key:i,style:rangee},s.titre,

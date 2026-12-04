@@ -3,7 +3,9 @@
 **Sandbox NEWGEN, 04/12/2026 — prototype du suivi des collègues (AG-071).** Dans
 Historique → Suivi des collègues, une démonstration permet de créer un atelier fictif,
 de rattacher des collègues de plusieurs fonctions à des fiches réutilisables et de
-suivre leurs suites. Les essais vivent en mémoire dans la page. L'Historique réel
+suivre leurs suites. Depuis un atelier, rechercher une fiche par nom ou créer
+une fiche avec prénom, nom, fonction, service et site fictifs. Les essais vivent
+en mémoire dans la page. L'Historique réel
 et l'API ne reçoivent aucun de ces essais. Le stockage, les habilitations, la
 durée de conservation et la reprise de l'existant restent à arbitrer.
 Rejoué avec une API fictive dans Chromium à 1280 et 390 px.
