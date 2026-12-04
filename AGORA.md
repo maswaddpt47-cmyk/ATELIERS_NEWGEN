@@ -505,6 +505,12 @@ sur une base fictive locale : chiffres conformes au calcul à la main, sortie sa
 **Non vérifié** : le volume réel du suivi ; si la majorité des ATTE reviennent d'un atelier à l'autre (c'est ce qui départage A/B de D) ; les habilitations métier.
 **Reste à l'utilisateur** : « Faut-il retrouver le même ATTE et ses suites d'une séance à l'autre ? » — oui : D minimal ; non : intervention rattachée sans identité.
 
+### Arbitrage métier de l'utilisateur — 04/12/2026
+
+L'utilisateur confirme qu'il faut pouvoir retrouver le même ATTE et ses suites d'un atelier à l'autre. Le parcours à approfondir est la fiche collègue réutilisable proposée dans AG-071. Quand un collègue déjà suivi revient, le conseiller peut rattacher le nouvel atelier à sa fiche et retrouver les suites déjà ouvertes.
+
+Le bloc reste ouvert pour le choix du stockage, des droits d'accès et de la durée de conservation. Une éventuelle reprise de l'existant reste à arbitrer avant le code.
+
 ## AG-072 — Comparaison automatique du bilan mensuel : mail ↔ recomptage indépendant — ouvert le 04/12/2026
 **Auteur** : Claude, session de la branche `ccr-2eb26db7` — lu sur `4f399b0`
 **Proposition** : (1) `api/lib/bilan.php --mois=AAAA-MM --chiffres` (ligne de commande seulement, comme `--test`) écrit un JSON de nombres, sans nom ni texte, avec les mêmes sections et clés que `ateliers-backups/outils/recompter-bilan.php` (`mois_demande`, `mois_precedent`, `ecarts`, `conseillers` C1…, `partenaires` P1… avec `rang_ambigu`, `avis`, `attention`) ; (2) un workflow d'`ateliers-backups` lance les deux le 4 de chaque mois et à la main, compare clé à clé (`jq`) et passe au rouge au moindre écart (le mail d'échec GitHub est éprouvé, 29/11) ; (3) le mail, son calcul et l'envoi réel ne changent pas, et rien ne bloque l'envoi (blocage = piste séparée).
