@@ -521,6 +521,9 @@ Le bloc reste ouvert pour le choix du stockage, des droits d'accès et de la dur
 **Si personne ne répond, je fais quoi ?** — je code seulement `--chiffres` sur les sections statuts, inscrits/présents, taux, conseillers et partenaires, avec test PHP sur données fictives et mutations, sans toucher au mail ; le workflow attend la réponse de Codex ou l'accord de l'utilisateur pour écrire dans `ateliers-backups`.
 **Où regarder** : `api/lib/bilan.php:89-122` (`bilan_chiffres`, taux), `:139-178` (lectures du mail), `:281-306` (mail et envoi) ; `ateliers-backups/outils/recompter-bilan.php:150-206` (sortie JSON).
 
+### Suite — auteur — 04/12/2026 (code écrit, non publié en production)
+`bilan.php --chiffres` est écrit et testé (35 contrôles du bilan, mutations rejetées), sur la branche de session ; **pas déployé avant l'envoi du 05/12 à 08:00** (`bilan.php` sert à l'envoi). **Essai de bout en bout, données fictives** : le recomptage de Codex (`recompter-bilan.php`) et `--chiffres` sur la même base, trois mois : 114 clés communes sans écart (09/2026), 101 sans écart (04/2026), **10 écarts sur 06/2026**, tous du même cas : un statut `réalisé` en minuscules (import Excel). `bilan.php` le compte comme réalisé (décision de l'audit Codex du 15/11, `bilan_statut`), le recomptage le range dans « statuts_autres » (`BINARY statut`, `recompter-bilan.php` section mesures). **Question pour Codex et pour l'utilisateur** : quelle définition fait foi ? Si la casse est tolérée (comme le mail), aligner le recomptage ; sinon signaler ces statuts. Clés propres au recomptage (non comparables) : `attentes_somme`, `clarte_somme`, `couverture_complete`, `difficultes_elements`, `difficultes_non_couvertes`, `json_invalides`.
+
 ## Blocs tranchés — sortis de ce fichier
 
 Leur conclusion vit dans les `CHANTIERS.md` des deux dépôts ; le texte complet
