@@ -1,5 +1,13 @@
 # Chantiers en cours — ATELIERS_NEWGEN
 
+**Sandbox NEWGEN, 04/12/2026 — prototype du suivi des collègues (AG-071).** Dans
+Historique → Suivi des collègues, une démonstration permet de créer un atelier fictif,
+de rattacher des collègues de plusieurs fonctions à des fiches réutilisables et de
+suivre leurs suites. Les essais vivent en mémoire dans la page. L'Historique réel
+et l'API ne reçoivent aucun de ces essais. Le stockage, les habilitations, la
+durée de conservation et la reprise de l'existant restent à arbitrer.
+Rejoué avec une API fictive dans Chromium à 1280 et 390 px.
+
 État au **29/11/2026** — Garde-fou cache-busting, bases `main` NEWGEN `4714ad6` et NextStep
 `1032c44`. Tests locaux sous Node 20 (399 succès) et Playwright (94 succès). Les six suites PHP
 du bac à sable passent sur MySQL 8.0.46, base jetable fictive. Les deux mutations

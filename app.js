@@ -247,7 +247,147 @@ function VueLoginIndex({conseillers,onSuccess}){
   );
 }
 
+const COLLEGUES_DEMO = [
+  {id:'demo-a', nom:'Collègue démo A', fonction:'ATTEE'},
+  {id:'demo-b', nom:'Collègue démo B', fonction:'Agent administratif'},
+  {id:'demo-c', nom:'Collègue démo C', fonction:'Agent technique'}
+];
+
+function donneesSuiviColleguesDemo(){
+  const annee=todayLocal().slice(0,4);
+  return {
+    ateliers:[
+      {id:'atelier-demo-1', titre:'Messagerie professionnelle', date:annee+'-01-15', presents:8},
+      {id:'atelier-demo-2', titre:'Organisation des fichiers', date:annee+'-02-12', presents:6}
+    ],
+    fiches:{'demo-a':{ateliers:['atelier-demo-1'], suites:[{titre:'Revoir les règles de classement', terminee:false}]}}
+  };
+}
+
+function VueSuiviColleguesDemo({donnees,onChange}){
+  const [ouvert,setOuvert]=React.useState(false);
+  const [atelierId,setAtelierId]=React.useState(null);
+  const [ficheId,setFicheId]=React.useState(null);
+  const [selection,setSelection]=React.useState([]);
+  const [message,setMessage]=React.useState('');
+  const {ateliers,fiches}=donnees;
+  const atelier=ateliers.find(a=>a.id===atelierId);
+  const collegue=COLLEGUES_DEMO.find(c=>c.id===ficheId);
+  const fiche=fiches[ficheId];
+  const fichesLiees=COLLEGUES_DEMO.filter(c=>fiches[c.id]?.ateliers.includes(atelierId));
+  const choix=COLLEGUES_DEMO.filter(c=>!fichesLiees.includes(c));
+  const participations=ateliers.reduce((total,a)=>total+a.presents,0);
+  const suitesOuvertes=Object.values(fiches).reduce((total,f)=>total+f.suites.filter(s=>!s.terminee).length,0);
+  const bouton=(texte,onClick,props={})=>CE('button',{type:'button',className:'btn btn-secondary btn-sm',onClick,...props},texte);
+  const action=(texte,disabled=false)=>CE('button',{type:'submit',className:'btn btn-primary btn-sm',disabled},texte);
+  const grille={display:'grid',gap:12};
+  const rangee={display:'flex',gap:8,flexWrap:'wrap',alignItems:'center'};
+
+  function ouvrirAtelier(id){
+    setAtelierId(id);
+    setSelection([]);
+    setMessage('');
+  }
+
+  function creerAtelier(event){
+    event.preventDefault();
+    const form=new FormData(event.currentTarget);
+    const titre=String(form.get('titre')).trim();
+    if(!titre) return;
+    const nouveau={id:crypto.randomUUID(), titre, date:String(form.get('date')), presents:Number(form.get('presents'))};
+    onChange(d=>({...d,ateliers:[...d.ateliers,nouveau]}));
+    event.currentTarget.reset();
+    ouvrirAtelier(nouveau.id);
+    setMessage('Atelier fictif ajouté.');
+  }
+
+  function rattacher(event){
+    event.preventDefault();
+    const ids=selection.filter(id=>choix.some(c=>c.id===id));
+    if(!atelier||!ids.length) return;
+    onChange(d=>{
+      const nouvellesFiches={...d.fiches};
+      for(const id of ids){
+        const existante=nouvellesFiches[id]??{ateliers:[],suites:[]};
+        nouvellesFiches[id]={...existante,ateliers:[...new Set([...existante.ateliers,atelier.id])]};
+      }
+      return {...d,fiches:nouvellesFiches};
+    });
+    setSelection([]);
+    setMessage(ids.length===1?'Atelier rattaché à la fiche.':`Atelier rattaché à ${ids.length} fiches.`);
+  }
+
+  function ajouterSuite(event){
+    event.preventDefault();
+    const titre=String(new FormData(event.currentTarget).get('suite')).trim();
+    if(!titre) return;
+    onChange(d=>{
+      const actuelle=d.fiches[ficheId];
+      return {...d,fiches:{...d.fiches,[ficheId]:{...actuelle,suites:[...actuelle.suites,{titre,terminee:false}]}}};
+    });
+    event.currentTarget.reset();
+  }
+
+  function terminerSuite(index){
+    onChange(d=>{
+      const actuelle=d.fiches[ficheId];
+      const suites=actuelle.suites.map((s,i)=>i===index?{...s,terminee:true}:s);
+      return {...d,fiches:{...d.fiches,[ficheId]:{...actuelle,suites}}};
+    });
+  }
+
+  return CE('section',{className:'card',style:grille,'aria-labelledby':'suivi-collegues-demo'},
+    CE('div',{style:rangee},
+      CE('h2',{id:'suivi-collegues-demo',style:{margin:0}},'Suivi des collègues'),
+      bouton(ouvert?'Fermer le prototype':'Essayer le prototype',()=>setOuvert(v=>!v),{'aria-expanded':ouvert,'aria-controls':'suivi-collegues-demo-contenu'})),
+    ouvert&&CE('div',{id:'suivi-collegues-demo-contenu',style:grille},
+      CE('p',null,'Bac à sable. Utilisez des données fictives. Les essais sont effacés au rechargement.'),
+      CE('dl',{className:'kpi-strip-v2',style:{margin:0}},
+        [['Ateliers internes',ateliers.length],['Participations',participations],
+          ['Collègues suivis',Object.keys(fiches).length],['Suites ouvertes',suitesOuvertes]].map(([label,valeur])=>
+          CE('div',{key:label,className:'kpi-mini-v2'},CE('dt',null,label),CE('dd',null,CE('b',null,valeur))))),
+      CE('details',null,
+        CE('summary',null,'Créer un atelier interne fictif'),
+        CE('form',{onSubmit:creerAtelier,style:{...grille,marginTop:8}},
+          CE('label',null,'Thème',CE('input',{name:'titre',required:true,maxLength:80,style:{width:'100%'}})),
+          CE('label',null,'Date',CE('input',{name:'date',type:'date',required:true,defaultValue:todayLocal()})),
+          CE('label',null,'Présents',CE('input',{name:'presents',type:'number',min:0,max:999,required:true,defaultValue:0})),
+          CE('div',null,action('Ajouter dans l’historique fictif')))),
+      CE('h3',null,'Historique des ateliers internes fictifs'),
+      CE('ul',{style:{listStyle:'none',margin:0,padding:0,...grille}},
+        ateliers.map(a=>CE('li',{key:a.id,style:rangee},
+          bouton(a.titre,()=>ouvrirAtelier(a.id),{'aria-pressed':atelierId===a.id}),
+          CE('span',null,`${fmtDate(a.date)} · ${a.presents} présent(s)`)))),
+      atelier&&CE('section',{style:grille,'aria-labelledby':'suivi-atelier-demo'},
+        CE('h3',{id:'suivi-atelier-demo'},atelier.titre),
+        CE('form',{onSubmit:rattacher},
+          CE('fieldset',{style:{padding:8}},
+            CE('legend',null,'Collègues à rattacher'),
+            choix.length?choix.map(c=>CE('label',{key:c.id,style:rangee},
+              CE('input',{type:'checkbox',checked:selection.includes(c.id),onChange:e=>{
+                const coche=e.target.checked;
+                setSelection(s=>coche?[...s,c.id]:s.filter(id=>id!==c.id));
+              }}),`${c.nom} · ${c.fonction} · ${fiches[c.id]?'Fiche existante':'Nouvelle fiche'}`)):
+              CE('p',null,'Toutes les fiches fictives sont rattachées.'),
+            action('Ajouter au suivi',!selection.length))),
+        CE('p',{role:'status'},message),
+        fichesLiees.length>0&&CE('div',{style:rangee},'Fiches rattachées :',
+          fichesLiees.map(c=>bouton(c.nom,()=>setFicheId(c.id),{key:c.id,'aria-pressed':ficheId===c.id})))),
+      Object.keys(fiches).length>0&&CE('div',{style:rangee},'Retrouver une fiche :',
+        COLLEGUES_DEMO.filter(c=>fiches[c.id]).map(c=>bouton(c.nom,()=>setFicheId(c.id),{key:c.id,'aria-pressed':ficheId===c.id}))),
+      fiche&&CE('section',{style:grille,'aria-labelledby':'suivi-fiche-demo'},
+        CE('h3',{id:'suivi-fiche-demo'},collegue.nom+' · '+collegue.fonction),
+        CE('ul',null,ateliers.filter(a=>fiche.ateliers.includes(a.id)).map(a=>CE('li',{key:a.id},a.titre+' · '+fmtDate(a.date)))),
+        CE('h4',null,'Suites'),
+        fiche.suites.length?CE('ul',null,fiche.suites.map((s,i)=>CE('li',{key:i,style:rangee},s.titre,
+          s.terminee?CE('span',null,'Terminée'):bouton('Terminer la suite',()=>terminerSuite(i),{'aria-label':'Terminer la suite : '+s.titre})))):CE('p',null,'Aucune suite.'),
+        CE('form',{key:ficheId,onSubmit:ajouterSuite,style:grille},
+          CE('label',null,'Nouvelle suite fictive',CE('input',{name:'suite',required:true,maxLength:160,style:{width:'100%'}})),
+          CE('div',null,action('Ajouter la suite'))))));
+}
+
 function App(){
+  const [suiviDemo,setSuiviDemo]=React.useState(()=>API_PHP_URL.includes('/api-sandbox/')?donneesSuiviColleguesDemo():null);
   const[authed,setAuthed]          = React.useState(()=>!!window.authToken.get());
   const[view,setView]              = React.useState(()=>window.OLK_RECU?'planning':'accueil');   // lien de rendez-vous Outlook reçu (AG-058)
   const controleSaisie=React.useRef(null);
@@ -743,7 +883,7 @@ function App(){
       ),
       visibility.saisie&&CE(SaisiePersistante,{key:'saisie-session',active:!loading&&!error&&view==='saisie'},CE(VueSaisie,{controleSaisie,conseillerDefaut:(()=>{try{return sessionStorage.getItem('gs_conseiller')||'';}catch(_){return '';}})(),entries,onSaved:handleSaved,onNewEntry:e=>{if(anneeIncluse(annee,e.date))setEntries(prev=>[e,...prev]);setNewEntries(n=>[e,...n]);setSeenIds(s=>{const ns=new Set(s);ns.add(e._id);return ns;});},lists,editingId,onClearEdit:()=>setEditingId(null),prefillData,onClearPrefill:()=>setPrefillData(null),accentColor:conseillerColor(filtreConseiller||'')})),
       !loading&&!error&&CE('div',{className:'view-anim',key:view+'_'+(filtreConseiller||'all')},
-        view==='historique'&&visibility.historique&&CE(VueHistorique,{ouvertureRappel,onRappelOuvert:setOuvertureRappel,onOuvrirGestionOrdi:visibility.gestion_ordi?(d=>{setDateGestionOrdi(d||null);setView('gestion_ordi');}):null,entries,onEdit:handleEdit,onDelete:handleDelete,onRefresh:()=>loadData(),onEntryUpdated:appliquerEntree,onDuplicate:handleDuplicate,initConseiller:filtreConseiller,onResetConseiller:()=>{},canDelete:true,onChangeConseiller:c=>setFiltreConseiller(c==='Tous'?null:c)}),
+        view==='historique'&&visibility.historique&&CE(VueHistorique,{ouvertureRappel,onRappelOuvert:setOuvertureRappel,onOuvrirGestionOrdi:visibility.gestion_ordi?(d=>{setDateGestionOrdi(d||null);setView('gestion_ordi');}):null,entries,onEdit:handleEdit,onDelete:handleDelete,onRefresh:()=>loadData(),onEntryUpdated:appliquerEntree,onDuplicate:handleDuplicate,initConseiller:filtreConseiller,onResetConseiller:()=>{},canDelete:true,onChangeConseiller:c=>setFiltreConseiller(c==='Tous'?null:c),suiviDemo:suiviDemo&&CE(VueSuiviColleguesDemo,{donnees:suiviDemo,onChange:setSuiviDemo})}),
         view==='agenda'&&visibility.agenda&&CE(VueAgendaSemaine,{onNouveau:visibility.saisie?handleNouveauLe:undefined,entries,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true,initConseiller:filtreConseiller,accentColor}),
         view==='planning'&&visibility.planning&&CE(VuePlanning,{annees:annee,onCycle:visibility.saisie?handleCycleCreneaux:undefined,onNouveau:visibility.saisie?handleNouveauLe:undefined,conseillerFixe:(()=>{try{return sessionStorage.getItem('gs_conseiller')||'';}catch(_){return '';}})(),entries,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true,accentColor,conseillers:conseillerActifs}),
         view==='calendrier'&&visibility.calendrier&&CE(VueCalendrier,{onNouveau:visibility.saisie?handleNouveauLe:undefined,onImportICS:visibility.saisie?handleImportICS:undefined,entries,onEdit:handleEdit,onDelete:handleDelete,onRefresh:()=>loadData(),onEntryUpdated:appliquerEntree,onDuplicate:handleDuplicate,initConseiller:filtreConseiller,onResetConseiller:()=>{},canDelete:true,onChangeConseiller:c=>setFiltreConseiller(c==='Tous'?null:c)}),

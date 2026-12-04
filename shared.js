@@ -3294,7 +3294,7 @@ function BarreSelection({actif,setActif,sel,setSel,filtered}){
     CE('button',{type:'button',style:bouton,disabled:!!enCours,onClick:()=>{setSel(new Set());setActif(false);}},'Annuler'));
 }
 
-function VueHistorique({ouvertureRappel,onRappelOuvert,onOuvrirGestionOrdi,entries,onEdit,onDelete,onRefresh,onEntryUpdated,onDuplicate,initConseiller,onResetConseiller,canDelete,onChangeConseiller}){
+function VueHistorique({ouvertureRappel,onRappelOuvert,onOuvrirGestionOrdi,entries,onEdit,onDelete,onRefresh,onEntryUpdated,onDuplicate,initConseiller,onResetConseiller,canDelete,onChangeConseiller,suiviDemo}){
   const[search,setSearch]=React.useState('');
   // Ateliers pris dans un dépassement du stock d'ordinateurs à venir (comme
   // Gestion ordi ; plus de règle « Classe mobile unique » depuis le 05/10/2026) : « ⚠️ ordi » sur la tuile
@@ -3496,6 +3496,7 @@ function VueHistorique({ouvertureRappel,onRappelOuvert,onOuvrirGestionOrdi,entri
   // CLOTURE_PRESETS : défini globalement dans shared.js
 
   return CE('div',null,
+    suiviDemo,
     // KPI strip v2
     CE('div',{className:'kpi-strip-v2 kpi-histo'},
       CE('div',{className:'kpi-mini-v2',style:{'--kc':'var(--primary)'}},CE('b',null,CE(NombreAnime,{valeur:kpi.total})),CE('span',null,'Total')),
