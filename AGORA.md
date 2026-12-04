@@ -509,6 +509,8 @@ sur une base fictive locale : chiffres conformes au calcul à la main, sortie sa
 
 L'utilisateur confirme qu'il faut pouvoir retrouver le même ATTE et ses suites d'un atelier à l'autre. Le parcours à approfondir est la fiche collègue réutilisable proposée dans AG-071. Quand un collègue déjà suivi revient, le conseiller peut rattacher le nouvel atelier à sa fiche et retrouver les suites déjà ouvertes.
 
+**Précision de l'utilisateur sur le périmètre** — Le suivi concerne tous les collègues, quelle que soit leur fonction. Les ATTEE illustrent le cas d'un atelier interne. Le même bouton « Ajouter au suivi » permet de créer ou de réutiliser une fiche pour tout collègue choisi, y compris dans un groupe qui réunit plusieurs fonctions.
+
 Le bloc reste ouvert pour le choix du stockage, des droits d'accès et de la durée de conservation. Une éventuelle reprise de l'existant reste à arbitrer avant le code.
 
 ## AG-072 — Comparaison automatique du bilan mensuel : mail ↔ recomptage indépendant — ouvert le 04/12/2026
