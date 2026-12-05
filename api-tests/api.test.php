@@ -1657,6 +1657,7 @@ verifier(appel(['action' => 'inventee'], $A)['error'] === 'action inconnue: inve
 // Suivi des collègues côté serveur (AG-076) : fiches et passages partagés, opérations idempotentes, conservation 12 mois.
 echo "API — suivi des collègues (AG-076)\n";
 $db->exec('DELETE FROM collegues_passages'); $db->exec('DELETE FROM collegues');
+$db->exec("INSERT IGNORE INTO ateliers (id, date, statut) VALUES ('at_1', '" . date('Y-m-d') . "', 'Planifié'), ('at_2', '" . date('Y-m-d') . "', 'Planifié')");
 verifier((appel(['action' => 'getCollegues'])['auth'] ?? false) === true, 'getCollegues sans jeton : refusé');
 $admin = ['token' => appel(['action' => 'checkPassword'], ['conseiller' => 'Conseiller Test', 'password' => 'Secret-Test-47!'])['token']];
 $db->prepare('UPDATE comptes SET role = ? WHERE conseiller = ?')->execute(['user', 'Conseiller Test']);
@@ -1686,6 +1687,15 @@ verifier($restent === ['sf_a', 'sf_c', 'sf_neuve'] && (int) $db->query("SELECT C
 $r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([['op' => 'retirer', 'id' => 'sr_recent'], ['op' => 'supprimerFiche', 'id' => 'sf_neuve']])]);
 verifier(count($r['fiches']) === 2 && count($r['rattachements']) === 1, 'retirer un passage, supprimer une fiche (avec ses passages)');
 
+// Un passage : atelier actif exigé, un seul par fiche et par atelier, rejeu identique sans effet sur `maj`.
+$r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$passage('sr_doublon', 'sf_a'), $passage('sr_ailleurs', 'sf_a', ['atelierId' => 'at_inexistant']), $passage('sr_deux', 'sf_a', ['atelierId' => 'at_2'])])]);
+verifier(count($r['refus']) === 2 && $r['refus'][0]['raison'] === 'Déjà rattaché à cet atelier' && $r['refus'][1]['raison'] === 'Atelier absent ou supprimé' && count($r['rattachements']) === 2, 'passage : même fiche et même atelier refusé sous un autre identifiant, atelier inexistant refusé, autre atelier accepté');
+$db->exec("UPDATE collegues_passages SET maj = '2026-01-01 00:00:00' WHERE id = 'sr_deux'");
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$passage('sr_deux', 'sf_a', ['atelierId' => 'at_2'])])]);
+verifier($db->query("SELECT maj FROM collegues_passages WHERE id = 'sr_deux'")->fetchColumn() === '2026-01-01 00:00:00', 'rejeu identique : `maj` inchangée (la conservation n\'est pas prolongée)');
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$passage('sr_deux', 'sf_a', ['atelierId' => 'at_2', 'minutes' => 5])])]);
+verifier($db->query("SELECT maj FROM collegues_passages WHERE id = 'sr_deux'")->fetchColumn() !== '2026-01-01 00:00:00', 'modification réelle : `maj` mise à jour');
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([['op' => 'retirer', 'id' => 'sr_deux']])]);
 $r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sf_e', 'Autre Nom', 'Alice')])]);
 verifier(count($r['fiches']) === 3 && $r['refus'] === [], 'même prénom, nom différent : deux personnes (pas de conflit)');
 appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([['op' => 'supprimerFiche', 'id' => 'sf_e']])]);

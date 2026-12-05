@@ -124,11 +124,26 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
                 $date = (string) ($r['date'] ?? '');
                 if ($date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) $date = '';
                 $close = array_key_exists('suiteClose', $r) && $r['suiteClose'] !== null ? ($r['suiteClose'] ? 1 : 0) : null;
+                $atelier = collegues_texte($r['atelierId'] ?? '', 100);
+                if ($atelier !== '') {
+                    // L'atelier doit exister et être actif (pas en Corbeille) ; un seul passage par fiche et par atelier (Codex, AG-076).
+                    $s = $db->prepare('SELECT COUNT(*) FROM ateliers WHERE id = ?'); $s->execute([$atelier]);
+                    if (!(int) $s->fetchColumn()) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Atelier absent ou supprimé']; continue; }
+                    $s = $db->prepare('SELECT COUNT(*) FROM collegues_passages WHERE fiche_id = ? AND atelier_id = ? AND id <> ?'); $s->execute([$fid, $atelier, $id]);
+                    if ((int) $s->fetchColumn()) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Déjà rattaché à cet atelier']; continue; }
+                }
+                // Rejeu identique : aucun effet (ni `maj`, qui prolongerait la conservation d'un passage sans date, ni compte).
+                $s = $db->prepare('SELECT fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close FROM collegues_passages WHERE id = ?'); $s->execute([$id]);
+                $avant = $s->fetch(PDO::FETCH_ASSOC);
+                if ($avant && $avant['fiche_id'] === $fid && $avant['atelier_id'] === $atelier && $avant['date'] === $date
+                    && $avant['outils'] === json_encode($outils, JSON_UNESCAPED_UNICODE) && $avant['nature'] === $nature && (int) $avant['minutes'] === $minutes
+                    && $avant['resolu'] === $resolu && $avant['suite'] === collegues_texte($r['suite'] ?? '', 500)
+                    && ($avant['suite_close'] === null ? null : (int) $avant['suite_close']) === $close) continue;
                 $db->prepare('INSERT INTO collegues_passages (id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, maj, par) '
                     . 'VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),?) ON DUPLICATE KEY UPDATE fiche_id = VALUES(fiche_id), atelier_id = VALUES(atelier_id), date = VALUES(date), '
                     . 'outils = VALUES(outils), nature = VALUES(nature), minutes = VALUES(minutes), resolu = VALUES(resolu), suite = VALUES(suite), '
                     . 'suite_close = VALUES(suite_close), maj = NOW(), par = VALUES(par)')
-                   ->execute([$id, $fid, collegues_texte($r['atelierId'] ?? '', 100), $date, json_encode($outils, JSON_UNESCAPED_UNICODE), $nature, $minutes, $resolu,
+                   ->execute([$id, $fid, $atelier, $date, json_encode($outils, JSON_UNESCAPED_UNICODE), $nature, $minutes, $resolu,
                        collegues_texte($r['suite'] ?? '', 500), $close, $acteur]);
                 $n['passages']++;
             } elseif ($type === 'supprimerFiche') {
