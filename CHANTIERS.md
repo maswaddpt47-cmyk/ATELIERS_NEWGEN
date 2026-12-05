@@ -1,5 +1,27 @@
 # Chantiers en cours — ATELIERS_NEWGEN
 
+**Passation — 05/12/2026, 09:27 (Paris) — suivi des collègues.** L'utilisateur
+retient le prototype de Claude pour tous les collègues, quelle que soit leur
+fonction. Parcours retenu : Historique → volet de l'atelier → Collègues →
+coller la liste ou importer un CSV, puis retrouver les fiches et les suites
+dans la page Collègues. Claude prend en charge la publication sur `main`.
+Le prototype de Codex (`4a770fb`, NEWGEN `sandbox`) reste une référence.
+
+**État vérifié de NextStep à la passation.** La branche `sandbox` pointe sur
+`3265f62`, avec date courante de l'atelier, minutes et résolution saisies
+par passage, et clôture de suite indépendante. Les manifestes publics servent
+`e403d50` en production et `8a8e1fd` dans le bac à sable NextStep. Le commit
+du prototype reste à confirmer dans le manifeste après publication.
+
+**Reprise.** Vérifier avec Claude le commit publié et le parcours avec des
+données fictives. Les fiches du prototype sont locales au navigateur.
+AG-070 propose des tables serveur pour les fiches, rattachements et suites. Chaque conseiller
+gère ses fiches, l'Admin voit l'ensemble. La durée reste à fixer avec le
+DPD et les Archives (12 mois après dernière activité proposés).
+Les décisions et contrôles à reprendre sont dans AG-070, AG-071 et AG-074.
+Réexaminer les chiffres après passage au serveur et avant toute diffusion
+dans le bilan mensuel (règle 33).
+
 État au **29/11/2026** — Garde-fou cache-busting, bases `main` NEWGEN `4714ad6` et NextStep
 `1032c44`. Tests locaux sous Node 20 (399 succès) et Playwright (94 succès). Les six suites PHP
 du bac à sable passent sur MySQL 8.0.46, base jetable fictive. Les deux mutations
