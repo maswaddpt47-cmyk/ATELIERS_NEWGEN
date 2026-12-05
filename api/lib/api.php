@@ -25,6 +25,7 @@ require_once __DIR__ . '/avis.php';
 require_once __DIR__ . '/ts.php';
 require_once __DIR__ . '/anomalies.php';
 require_once __DIR__ . '/lectures.php';
+require_once __DIR__ . '/collegues.php';
 require_once __DIR__ . '/vacances.php';
 
 const API_JETON_DUREE_S = 6 * 3600;          // comme TOKEN_TTL_SECONDS du GAS
@@ -38,7 +39,7 @@ define('RAPPELS_FICHE_DEPUIS', getenv('ATELIERS_RAPPELS_FICHE_DEPUIS') ?: '2026-
 // 24/09/2026. Purge à chaque connexion réussie (pas besoin de tâche planifiée).
 const API_JOURNAL_MOIS = 12;
 // Jeton exigé, n'importe quel rôle (lectures protégées et écritures d'ateliers).
-const API_ACTIONS_CONSEILLER = ['getAll', 'getConfig', 'getVisibility', 'saveEntry', 'saveMany', 'delete', 'verifierIds', 'selfSetPassword', 'logAccesIndex', 'usageOnglets', 'creerTicket', 'modifierTicket', 'getTickets', 'jetonAvis', 'saisirAvisPapier', 'bilanAvis', 'avisParAtelier', 'lienAtelier', 'marquerLu', 'commenterTicket'];
+const API_ACTIONS_CONSEILLER = ['getAll', 'getConfig', 'getVisibility', 'saveEntry', 'saveMany', 'delete', 'verifierIds', 'selfSetPassword', 'logAccesIndex', 'usageOnglets', 'creerTicket', 'modifierTicket', 'getTickets', 'jetonAvis', 'saisirAvisPapier', 'bilanAvis', 'avisParAtelier', 'lienAtelier', 'marquerLu', 'getCollegues', 'ecrireCollegues', 'commenterTicket'];
 // Jeton admin ou superviseur (ADMIN_ONLY_ACTIONS de shared.js).
 const API_ACTIONS_ADMIN = ['getCorbeille', 'restaurerCorbeille', 'purgerCorbeille', 'etatSauvegardes', 'copieMaintenant', 'saveLists', 'saveConfig', 'setConfig', 'saveVisibility', 'saveColors', 'saveEmails', 'saveCompte', 'resetPassword', 'envoyerLienReinit', 'setPassword', 'getLogs', 'getUsageOnglets', 'repondreTicket', 'supprimerTicket', 'avisAtelier', 'supprimerAvis', 'tsListe', 'tsStats', 'tsCreerCompte', 'tsReinitMdp', 'tsActiver', 'tsSupprimer', 'getAnomaliesValidees', 'validerAnomalie', 'annulerAnomalie'];
 // Seules actions d'un jeton 'ts' (page des travailleurs sociaux, AG-042).
@@ -188,6 +189,8 @@ function api_action_protegee(PDO $db, string $action, array $p, array $session):
         case 'saveMany':        return action_save_many($db, $p, $session['conseiller']);
         case 'lienAtelier':     return action_lien_atelier($db, $p, $session['conseiller']);
         case 'marquerLu':       return action_marquer_lu($db, $p, $session['conseiller']);
+        case 'getCollegues':    return action_get_collegues($db);
+        case 'ecrireCollegues': return action_ecrire_collegues($db, $p, $session['conseiller']);
         case 'delete':          return action_delete($db, $p, $session['conseiller']);
         case 'verifierIds':     return action_verifier_ids($db, $p);
         case 'selfSetPassword': return action_self_set_password($db, $p, $session);
@@ -292,6 +295,7 @@ function action_check_password(PDO $db, array $p): array
     $db->exec('DELETE FROM ateliers_corbeille WHERE supprime_le < NOW() - INTERVAL ' . CORBEILLE_JOURS . ' DAY');
     tickets_purger($db);   // RGPD : 12 mois après clôture, 24 mois si jamais clos (AG-016)
     avis_purger($db);      // RGPD : avis des stagiaires, 24 mois ; ceux d'un atelier sorti de la corbeille (AG-021)
+    collegues_purger($db);   // RGPD : suivi des collègues conservé 12 mois (AG-076)
     lectures_purger($db, API_JOURNAL_MOIS);   // RGPD : mémoire « déjà lu » sans compte actif ou sans connexion depuis 12 mois (AG-066)
     $db->prepare('INSERT INTO sessions (jeton_hash, conseiller, role, expire) VALUES (?, ?, ?, ?)')
        ->execute([hash('sha256', $jeton), $nom, $compte['role'], date('Y-m-d H:i:s', time() + API_JETON_DUREE_S)]);

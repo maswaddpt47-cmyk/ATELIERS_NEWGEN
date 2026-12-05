@@ -1654,5 +1654,41 @@ $db->exec("UPDATE sessions SET expire = NOW() - INTERVAL 1 SECOND");
 verifier(appel(['action' => 'getAll'], ['token' => $admin['token']])['auth'] ?? false, 'jeton expiré : refusé');
 verifier(appel(['action' => 'inventee'], $A)['error'] === 'action inconnue: inventee', 'action inconnue');
 
+// Suivi des collègues côté serveur (AG-076) : fiches et passages partagés, opérations idempotentes, conservation 12 mois.
+echo "API — suivi des collègues (AG-076)\n";
+$db->exec('DELETE FROM collegues_passages'); $db->exec('DELETE FROM collegues');
+verifier((appel(['action' => 'getCollegues'])['auth'] ?? false) === true, 'getCollegues sans jeton : refusé');
+$admin = ['token' => appel(['action' => 'checkPassword'], ['conseiller' => 'Conseiller Test', 'password' => 'Secret-Test-47!'])['token']];
+$db->prepare('UPDATE comptes SET role = ? WHERE conseiller = ?')->execute(['user', 'Conseiller Test']);
+$U = ['token' => appel(['action' => 'checkPassword'], ['conseiller' => 'Conseiller Test', 'password' => 'Secret-Test-47!'])['token']];
+$db->prepare('UPDATE comptes SET role = ? WHERE conseiller = ?')->execute(['admin', 'Conseiller Test']);
+$fiche = fn(string $id, string $nom, string $prenom, string $annee = '') => ['op' => 'fiche', 'fiche' => ['id' => $id, 'nom' => $nom, 'prenom' => $prenom, 'annee' => $annee, 'fonction' => 'Agent', 'service' => 'RH', 'site' => 'Agen', 'cree' => date('Y-m-d')]];
+$passage = fn(string $id, string $fid, array $plus = []) => ['op' => 'rattachement', 'r' => $plus + ['id' => $id, 'ficheId' => $fid, 'atelierId' => 'at_1', 'date' => date('Y-m-d'), 'outils' => ['Mail pro', 'Inconnu'], 'nature' => 'Prise en main', 'minutes' => 0, 'resolu' => 'Sans objet', 'suite' => '']];
+$r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sf_a', 'DU TEST', 'Alice'), $passage('sr_a', 'sf_a')])]);
+verifier(($r['ok'] ?? false) && count($r['fiches']) === 1 && count($r['rattachements']) === 1 && $r['refus'] === [], 'ecrireCollegues (simple conseiller) : fiche et passage enregistrés, état renvoyé');
+verifier($r['rattachements'][0]['outils'] === ['Mail pro'] && !array_key_exists('suiteClose', $r['rattachements'][0]), 'outil inconnu écarté ; suiteClose absent tant que non renseigné');
+$r2 = appel(['action' => 'getCollegues'], ['token' => $admin['token']]);
+verifier(count($r2['fiches']) === 1 && $r2['fiches'][0]['nom'] === 'DU TEST', 'un autre rôle (admin) voit les mêmes fiches (décision : accès à tous)');
+$r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sf_a', 'DU TEST', 'Alice', '1975'), $passage('sr_a', 'sf_a', ['suite' => 'rappeler', 'suiteClose' => true, 'minutes' => 15, 'resolu' => 'Oui'])])]);
+verifier(count($r['fiches']) === 1 && $r['fiches'][0]['annee'] === '1975' && $r['rattachements'][0]['suiteClose'] === true && $r['rattachements'][0]['minutes'] === 15, 'rejeu avec le même id : remplace, ne duplique pas');
+$r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sf_b', 'du test', 'ALICE'), $fiche('sf_c', 'Du Test', 'Alice', '1980'), $fiche('sf_d', 'Autre', 'Bob', '1800')])]);
+verifier(count($r['fiches']) === 2 && count($r['refus']) === 2 && str_contains($r['refus'][0]['raison'], 'déjà ce nom') && str_contains($r['refus'][1]['raison'], 'invalide'), 'homonyme sans année refusé (casse ignorée), avec une autre année accepté, année 1800 refusée');
+$r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$passage('sr_x', 'absente'), $passage('sr_y', 'sf_a', ['nature' => 'Inventée']), $passage('sr_z', 'sf_a', ['minutes' => 5000]), ['op' => 'bidon']])]);
+verifier(count($r['refus']) === 4 && count($r['rattachements']) === 1, 'passage sans fiche, nature inconnue, minutes hors plage, opération inconnue : refusés, rien d\'écrit');
+verifier(str_contains((string) $db->query("SELECT ref FROM journal WHERE action = 'ecrireCollegues' ORDER BY id DESC LIMIT 1")->fetchColumn(), 'refus=4') && (int) $db->query("SELECT COUNT(*) FROM journal WHERE action = 'ecrireCollegues' AND ref LIKE '%DU TEST%'")->fetchColumn() === 0, 'journal : des nombres, jamais un nom');
+verifier(($rr = appel(['action' => 'ecrireCollegues'], $U + ['ops' => 'pas du json']))['ok'] === false, 'opérations illisibles : refusées');
+// Conservation : 12 mois après la date du passage ; fiche sans passage 12 mois après sa création.
+$db->exec("INSERT INTO collegues (id, nom, prenom, cree, maj) VALUES ('sf_vieille', 'Ancienne', 'Zoé', '" . date('Y-m-d', strtotime('-13 months')) . "', NOW()), ('sf_neuve', 'Neuve', 'Zoé', '" . date('Y-m-d') . "', NOW()), ('sf_ancpass', 'Passage', 'Zoé', '" . date('Y-m-d', strtotime('-20 months')) . "', NOW())");
+$db->exec("INSERT INTO collegues_passages (id, fiche_id, date, nature, resolu, maj) VALUES ('sr_vieux', 'sf_ancpass', '" . date('Y-m-d', strtotime('-13 months')) . "', 'Autre', 'Non', NOW()), ('sr_recent', 'sf_a', '" . date('Y-m-d', strtotime('-11 months')) . "', 'Autre', 'Non', NOW())");
+collegues_purger($db, 12);
+$restent = $db->query("SELECT id FROM collegues ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+verifier($restent === ['sf_a', 'sf_c', 'sf_neuve'] && (int) $db->query("SELECT COUNT(*) FROM collegues_passages WHERE id = 'sr_vieux'")->fetchColumn() === 0 && (int) $db->query("SELECT COUNT(*) FROM collegues_passages WHERE id = 'sr_recent'")->fetchColumn() === 1, '[RGPD] purge à 12 mois : passage ancien et fiche vieille sans passage supprimés, récents gardés');
+$r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([['op' => 'retirer', 'id' => 'sr_recent'], ['op' => 'supprimerFiche', 'id' => 'sf_neuve']])]);
+verifier(count($r['fiches']) === 2 && count($r['rattachements']) === 1, 'retirer un passage, supprimer une fiche (avec ses passages)');
+
+$r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sf_e', 'Autre Nom', 'Alice')])]);
+verifier(count($r['fiches']) === 3 && $r['refus'] === [], 'même prénom, nom différent : deux personnes (pas de conflit)');
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([['op' => 'supprimerFiche', 'id' => 'sf_e']])]);
+
 echo $echecs ? "\n$echecs échec(s)\n" : "\nTous les tests passent.\n";
 exit($echecs ? 1 : 0);

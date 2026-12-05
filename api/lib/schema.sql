@@ -266,3 +266,39 @@ CREATE TABLE IF NOT EXISTS tickets_messages (
   UNIQUE KEY idx_ordre (ordre),
   KEY idx_ticket (ticket_id, ordre)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Suivi des collègues (AG-076, 05/12/2026) : fiches de collègues accompagnés et leurs passages (un passage = un collègue
+-- rattaché à un atelier). Visibles et modifiables par tout conseiller (décision de l'utilisateur, 05/12/2026). Conservation :
+-- 12 mois (décision de l'utilisateur) à partir de la date du passage ; une fiche sans passage est supprimée 12 mois après sa
+-- création. Aucun nom dans le journal.
+CREATE TABLE IF NOT EXISTS collegues (
+  id       VARCHAR(64)  NOT NULL,
+  nom      VARCHAR(100) NOT NULL,
+  prenom   VARCHAR(100) NOT NULL DEFAULT '',
+  annee    VARCHAR(4)   NOT NULL DEFAULT '',
+  fonction VARCHAR(120) NOT NULL DEFAULT '',
+  service  VARCHAR(120) NOT NULL DEFAULT '',
+  site     VARCHAR(120) NOT NULL DEFAULT '',
+  cree     VARCHAR(10)  NOT NULL DEFAULT '',
+  maj      DATETIME     NOT NULL,
+  par      VARCHAR(100) NOT NULL DEFAULT '',
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS collegues_passages (
+  id          VARCHAR(64)  NOT NULL,
+  fiche_id    VARCHAR(64)  NOT NULL,
+  atelier_id  VARCHAR(100) NOT NULL DEFAULT '',
+  date        VARCHAR(10)  NOT NULL DEFAULT '',
+  outils      TEXT         NULL,
+  nature      VARCHAR(30)  NOT NULL DEFAULT '',
+  minutes     INT          NOT NULL DEFAULT 0,
+  resolu      VARCHAR(20)  NOT NULL DEFAULT 'Sans objet',
+  suite       VARCHAR(500) NOT NULL DEFAULT '',
+  suite_close TINYINT(1)   NULL,
+  maj         DATETIME     NOT NULL,
+  par         VARCHAR(100) NOT NULL DEFAULT '',
+  PRIMARY KEY (id),
+  KEY collegues_passages_fiche (fiche_id),
+  KEY collegues_passages_atelier (atelier_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

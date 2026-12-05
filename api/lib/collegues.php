@@ -1,0 +1,164 @@
+<?php
+// Suivi des collègues côté serveur (AG-076, 05/12/2026).
+//
+// Avant : les fiches vivaient dans le localStorage de chaque navigateur (prototype). Maintenant : deux tables partagées
+// par tous les conseillers (décision de l'utilisateur : chacun voit et modifie tout, comme les ateliers). Deux actions :
+//   getCollegues    → { fiches, rattachements } au format du client (mêmes clés que le prototype) ;
+//   ecrireCollegues → une liste d'opérations idempotentes (id fourni par le client, comme saveEntry) :
+//       { op:'fiche', fiche:{id,nom,prenom,annee,fonction,service,site,cree} }          création ou remplacement
+//       { op:'rattachement', r:{id,ficheId,atelierId,date,outils,nature,minutes,resolu,suite,suiteClose} }
+//       { op:'supprimerFiche', id }   (avec ses passages)      { op:'retirer', id }   (un passage)
+//   La réponse renvoie l'état complet après écriture : le client le prend comme référence. Refus par opération
+//   (`refus`), jamais d'effet partiel silencieux : une opération refusée n'empêche pas les autres.
+// Le journal ne reçoit que des nombres, jamais un nom (RGPD).
+
+require_once __DIR__ . '/base.php';
+
+const COLLEGUES_MOIS = 12;            // conservation (décision de l'utilisateur, 05/12/2026)
+const COLLEGUES_OPS_MAX = 500;
+const COLLEGUES_NATURES = ['Prise en main', 'Dépannage', 'Accompagnement', 'Autre'];
+const COLLEGUES_RESOLU = ['Sans objet', 'Oui', 'Partiellement', 'Non'];
+const COLLEGUES_OUTILS = ['Mail pro', 'Extranet', 'Vote électronique', 'Intranet', 'Teams / visio', 'Agenda / calendrier', 'Entretiens professionnels', 'Session Windows', 'Autre'];
+
+function collegues_schema(PDO $db): void
+{
+    static $ok = false;
+    if ($ok) return;
+    foreach (import_requetes_schema() as $sql) {
+        if (str_contains($sql, 'EXISTS collegues')) $db->exec($sql);
+    }
+    $ok = true;
+}
+
+// Même normalisation que normCollegue (utils.js) : sans accent ni casse, séparateurs réduits à une espace.
+function collegues_norm(string $s): string
+{
+    $s = mb_strtolower($s);
+    $s = strtr($s, ['à' => 'a', 'â' => 'a', 'ä' => 'a', 'á' => 'a', 'ã' => 'a', 'å' => 'a', 'ç' => 'c', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
+        'í' => 'i', 'ì' => 'i', 'î' => 'i', 'ï' => 'i', 'ñ' => 'n', 'ó' => 'o', 'ò' => 'o', 'ô' => 'o', 'ö' => 'o', 'õ' => 'o', 'ú' => 'u', 'ù' => 'u',
+        'û' => 'u', 'ü' => 'u', 'ý' => 'y', 'ÿ' => 'y', 'œ' => 'oe', 'æ' => 'ae']);
+    return trim((string) preg_replace('/[^a-z0-9]+/', ' ', $s));
+}
+
+function collegues_texte(mixed $v, int $max): string
+{
+    return mb_substr(trim((string) ($v ?? '')), 0, $max);
+}
+
+// Même règle que suiviMemeIdentite (utils.js) : mêmes nom et prénom, sauf deux années connues et différentes.
+function collegues_meme_identite(array $a, array $b): bool
+{
+    if (collegues_norm($a['nom']) !== collegues_norm($b['nom']) || collegues_norm($a['prenom']) !== collegues_norm($b['prenom'])) return false;
+    return !($a['annee'] !== '' && $b['annee'] !== '' && $a['annee'] !== $b['annee']);
+}
+
+function collegues_lire(PDO $db): array
+{
+    $fiches = [];
+    foreach ($db->query('SELECT id, nom, prenom, annee, fonction, service, site, cree FROM collegues ORDER BY nom, prenom, id') as $f) {
+        $fiches[] = ['id' => $f['id'], 'nom' => $f['nom'], 'prenom' => $f['prenom'], 'annee' => $f['annee'], 'fonction' => $f['fonction'],
+            'service' => $f['service'], 'site' => $f['site'], 'cree' => $f['cree']];
+    }
+    $r = [];
+    foreach ($db->query('SELECT id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close FROM collegues_passages ORDER BY date, id') as $p) {
+        $o = ['id' => $p['id'], 'ficheId' => $p['fiche_id'], 'atelierId' => $p['atelier_id'], 'date' => $p['date'],
+            'outils' => json_decode((string) $p['outils'], true) ?: [], 'nature' => $p['nature'], 'minutes' => (int) $p['minutes'],
+            'resolu' => $p['resolu'], 'suite' => $p['suite']];
+        if ($p['suite_close'] !== null) $o['suiteClose'] = (int) $p['suite_close'] === 1;
+        $r[] = $o;
+    }
+    return ['fiches' => $fiches, 'rattachements' => $r];
+}
+
+function action_get_collegues(PDO $db): array
+{
+    collegues_schema($db);
+    return ['ok' => true] + collegues_lire($db);
+}
+
+function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
+{
+    collegues_schema($db);
+    $ops = api_objet($p['ops'] ?? null);
+    if ($ops === null || !array_is_list($ops)) return ['ok' => false, 'error' => 'Opérations illisibles'];
+    if (count($ops) > COLLEGUES_OPS_MAX) return ['ok' => false, 'error' => COLLEGUES_OPS_MAX . ' opérations au plus par envoi'];
+    $refus = [];
+    $n = ['fiches' => 0, 'passages' => 0, 'suppr' => 0];
+    $annee_max = (int) date('Y');
+    $db->beginTransaction();
+    try {
+        foreach ($ops as $i => $op) {
+            $type = is_array($op) ? (string) ($op['op'] ?? '') : '';
+            if ($type === 'fiche') {
+                $f = is_array($op['fiche'] ?? null) ? $op['fiche'] : [];
+                $id = collegues_texte($f['id'] ?? '', 64);
+                $nom = collegues_texte($f['nom'] ?? '', 100);
+                $annee = collegues_texte($f['annee'] ?? '', 4);
+                if ($id === '' || $nom === '') { $refus[] = ['op' => $i, 'raison' => 'Nom obligatoire']; continue; }
+                if ($annee !== '' && !(preg_match('/^\d{4}$/', $annee) && (int) $annee >= 1940 && (int) $annee <= $annee_max)) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Année de naissance invalide']; continue; }
+                $cible = ['nom' => $nom, 'prenom' => collegues_texte($f['prenom'] ?? '', 100), 'annee' => $annee];
+                $conflit = false;
+                foreach ($db->query('SELECT id, nom, prenom, annee FROM collegues') as $autre) {
+                    if ($autre['id'] !== $id && collegues_meme_identite($autre, $cible)) { $conflit = true; break; }
+                }
+                if ($conflit) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Une autre fiche porte déjà ce nom et ce prénom']; continue; }
+                $db->prepare('INSERT INTO collegues (id, nom, prenom, annee, fonction, service, site, cree, maj, par) VALUES (?,?,?,?,?,?,?,?,NOW(),?) '
+                    . 'ON DUPLICATE KEY UPDATE nom = VALUES(nom), prenom = VALUES(prenom), annee = VALUES(annee), fonction = VALUES(fonction), '
+                    . 'service = VALUES(service), site = VALUES(site), maj = NOW(), par = VALUES(par)')
+                   ->execute([$id, $nom, $cible['prenom'], $annee, collegues_texte($f['fonction'] ?? '', 120), collegues_texte($f['service'] ?? '', 120),
+                       collegues_texte($f['site'] ?? '', 120), preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($f['cree'] ?? '')) ? $f['cree'] : date('Y-m-d'), $acteur]);
+                $n['fiches']++;
+            } elseif ($type === 'rattachement') {
+                $r = is_array($op['r'] ?? null) ? $op['r'] : [];
+                $id = collegues_texte($r['id'] ?? '', 64);
+                $fid = collegues_texte($r['ficheId'] ?? '', 64);
+                if ($id === '' || $fid === '') { $refus[] = ['op' => $i, 'raison' => 'Passage incomplet']; continue; }
+                $s = $db->prepare('SELECT COUNT(*) FROM collegues WHERE id = ?'); $s->execute([$fid]);
+                if (!(int) $s->fetchColumn()) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Fiche absente']; continue; }
+                $nature = (string) ($r['nature'] ?? '');
+                $resolu = (string) ($r['resolu'] ?? '');
+                if (!in_array($nature, COLLEGUES_NATURES, true) || !in_array($resolu, COLLEGUES_RESOLU, true)) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Nature ou résultat inconnu']; continue; }
+                $minutes = (int) ($r['minutes'] ?? 0);
+                if ($minutes < 0 || $minutes > 1440) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Minutes invalides']; continue; }
+                $outils = array_values(array_unique(array_filter(is_array($r['outils'] ?? null) ? $r['outils'] : [], fn($o) => in_array($o, COLLEGUES_OUTILS, true))));
+                $date = (string) ($r['date'] ?? '');
+                if ($date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) $date = '';
+                $close = array_key_exists('suiteClose', $r) && $r['suiteClose'] !== null ? ($r['suiteClose'] ? 1 : 0) : null;
+                $db->prepare('INSERT INTO collegues_passages (id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, maj, par) '
+                    . 'VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),?) ON DUPLICATE KEY UPDATE fiche_id = VALUES(fiche_id), atelier_id = VALUES(atelier_id), date = VALUES(date), '
+                    . 'outils = VALUES(outils), nature = VALUES(nature), minutes = VALUES(minutes), resolu = VALUES(resolu), suite = VALUES(suite), '
+                    . 'suite_close = VALUES(suite_close), maj = NOW(), par = VALUES(par)')
+                   ->execute([$id, $fid, collegues_texte($r['atelierId'] ?? '', 100), $date, json_encode($outils, JSON_UNESCAPED_UNICODE), $nature, $minutes, $resolu,
+                       collegues_texte($r['suite'] ?? '', 500), $close, $acteur]);
+                $n['passages']++;
+            } elseif ($type === 'supprimerFiche') {
+                $id = collegues_texte($op['id'] ?? '', 64);
+                $db->prepare('DELETE FROM collegues_passages WHERE fiche_id = ?')->execute([$id]);
+                $db->prepare('DELETE FROM collegues WHERE id = ?')->execute([$id]);
+                $n['suppr']++;
+            } elseif ($type === 'retirer') {
+                $db->prepare('DELETE FROM collegues_passages WHERE id = ?')->execute([collegues_texte($op['id'] ?? '', 64)]);
+                $n['suppr']++;
+            } else {
+                $refus[] = ['op' => $i, 'raison' => 'Opération inconnue'];
+            }
+        }
+        api_journal($db, 'ecrireCollegues', $acteur, 'fiches=' . $n['fiches'] . ' passages=' . $n['passages'] . ' suppr=' . $n['suppr'] . ' refus=' . count($refus), '', 1, 0, '', '');
+        $db->commit();
+    } catch (Throwable $e) { $db->rollBack(); throw $e; }
+    return ['ok' => true, 'refus' => $refus] + collegues_lire($db);
+}
+
+// RGPD, conservation (décision de l'utilisateur du 05/12/2026 : 12 mois) : un passage disparaît 12 mois après sa date
+// (sans date : 12 mois après sa dernière modification) ; une fiche sans passage disparaît 12 mois après sa création.
+// Appelée à chaque connexion réussie, comme les autres purges. Jamais bloquante.
+function collegues_purger(PDO $db, int $mois = COLLEGUES_MOIS): void
+{
+    try {
+        collegues_schema($db);
+        $limite = date('Y-m-d', strtotime("-$mois months"));
+        $db->prepare("DELETE FROM collegues_passages WHERE (date <> '' AND date < ?) OR (date = '' AND maj < ?)")->execute([$limite, $limite . ' 00:00:00']);
+        $db->prepare("DELETE FROM collegues WHERE cree < ? AND NOT EXISTS (SELECT 1 FROM collegues_passages p WHERE p.fiche_id = collegues.id)")->execute([$limite]);
+    } catch (Throwable) {
+    }
+}
