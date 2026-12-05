@@ -15,6 +15,7 @@
 require_once __DIR__ . '/base.php';
 
 const COLLEGUES_MOIS = 12;            // conservation (décision de l'utilisateur, 05/12/2026)
+const COLLEGUES_CORBEILLE_JOURS = 30;   // comme la Corbeille des ateliers (CORBEILLE_JOURS)
 const COLLEGUES_OPS_MAX = 500;
 const COLLEGUES_NATURES = ['Prise en main', 'Dépannage', 'Accompagnement', 'Autre'];
 const COLLEGUES_RESOLU = ['Sans objet', 'Oui', 'Partiellement', 'Non'];
@@ -67,12 +68,21 @@ function collegues_lire(PDO $db): array
         if ($p['suite_close'] !== null) $o['suiteClose'] = (int) $p['suite_close'] === 1;
         $r[] = $o;
     }
-    return ['fiches' => $fiches, 'rattachements' => $r];
+    // Corbeille : de quoi reconnaître la fiche et savoir qui l'a supprimée et quand ; jamais le détail des passages.
+    $c = [];
+    foreach ($db->query('SELECT id, donnees, supprime_le, supprime_par FROM collegues_corbeille ORDER BY supprime_le DESC') as $x) {
+        $d = json_decode($x['donnees'], true);
+        if (!is_array($d) || !is_array($d['fiche'] ?? null)) continue;
+        $c[] = ['id' => $x['id'], 'nom' => $d['fiche']['nom'] ?? '', 'prenom' => $d['fiche']['prenom'] ?? '', 'annee' => $d['fiche']['annee'] ?? '',
+            'nbPassages' => count($d['passages'] ?? []), 'supprimeLe' => $x['supprime_le'], 'supprimePar' => $x['supprime_par']];
+    }
+    return ['fiches' => $fiches, 'rattachements' => $r, 'corbeille' => $c];
 }
 
 function action_get_collegues(PDO $db): array
 {
     collegues_schema($db);
+    $db->exec('DELETE FROM collegues_corbeille WHERE supprime_le < NOW() - INTERVAL ' . COLLEGUES_CORBEILLE_JOURS . ' DAY');
     return ['ok' => true] + collegues_lire($db);
 }
 
@@ -148,6 +158,14 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
                 $n['passages']++;
             } elseif ($type === 'supprimerFiche') {
                 $id = collegues_texte($op['id'] ?? '', 64);
+                // Corbeille : copie de la fiche et de ses passages avant suppression (30 jours). Rejeu d'une suppression déjà faite : rien.
+                $s = $db->prepare('SELECT id, nom, prenom, annee, fonction, service, site, cree FROM collegues WHERE id = ? FOR UPDATE'); $s->execute([$id]);
+                $fiche = $s->fetch(PDO::FETCH_ASSOC);
+                if ($fiche) {
+                    $s = $db->prepare('SELECT id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close FROM collegues_passages WHERE fiche_id = ?'); $s->execute([$id]);
+                    $db->prepare('REPLACE INTO collegues_corbeille (id, donnees, supprime_le, supprime_par) VALUES (?, ?, NOW(), ?)')
+                       ->execute([$id, json_encode(['fiche' => $fiche, 'passages' => $s->fetchAll(PDO::FETCH_ASSOC)], JSON_UNESCAPED_UNICODE), $acteur]);
+                }
                 $db->prepare('DELETE FROM collegues_passages WHERE fiche_id = ?')->execute([$id]);
                 $db->prepare('DELETE FROM collegues WHERE id = ?')->execute([$id]);
                 $n['suppr']++;
@@ -164,6 +182,56 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
     return ['ok' => true, 'refus' => $refus] + collegues_lire($db);
 }
 
+// Restaure une fiche de la Corbeille avec ses passages. Refusée si l'identifiant existe déjà ou si une autre fiche porte
+// la même identité (créée entre-temps) : jamais d'écrasement ni de doublon. Un passage dont l'atelier a disparu depuis
+// est abandonné et compté (`passagesPerdus`), pour que l'écran le dise.
+function action_restaurer_collegue(PDO $db, array $p, string $acteur): array
+{
+    $id = collegues_texte($p['id'] ?? '', 64);
+    if ($id === '') return ['ok' => false, 'error' => 'Identifiant manquant'];
+    collegues_schema($db);
+    $db->exec('DELETE FROM collegues_corbeille WHERE supprime_le < NOW() - INTERVAL ' . COLLEGUES_CORBEILLE_JOURS . ' DAY');
+    $db->beginTransaction();
+    try {
+        $s = $db->prepare('SELECT donnees FROM collegues_corbeille WHERE id = ? FOR UPDATE'); $s->execute([$id]);
+        $brut = $s->fetchColumn();
+        $d = $brut === false ? null : json_decode($brut, true);
+        $err = null;
+        if ($brut === false) $err = 'Fiche absente de la corbeille (déjà restaurée ou purgée)';
+        elseif (!is_array($d) || !is_array($d['fiche'] ?? null)) $err = 'Données de la corbeille illisibles';
+        else {
+            $f = $d['fiche'];
+            $s = $db->prepare('SELECT COUNT(*) FROM collegues WHERE id = ?'); $s->execute([$id]);
+            if ((int) $s->fetchColumn()) $err = 'Une fiche avec cet identifiant existe déjà';
+            else {
+                foreach ($db->query('SELECT nom, prenom, annee FROM collegues') as $autre) {
+                    if (collegues_meme_identite($autre, ['nom' => $f['nom'], 'prenom' => $f['prenom'], 'annee' => $f['annee']])) { $err = 'Une autre fiche porte déjà ce nom et ce prénom'; break; }
+                }
+            }
+        }
+        if ($err !== null) { $db->rollBack(); return ['ok' => false, 'error' => $err]; }
+        $db->prepare('INSERT INTO collegues (id, nom, prenom, annee, fonction, service, site, cree, maj, par) VALUES (?,?,?,?,?,?,?,?,NOW(),?)')
+           ->execute([$id, $f['nom'], $f['prenom'], $f['annee'], $f['fonction'], $f['service'], $f['site'], $f['cree'], $acteur]);
+        $perdus = 0; $rendus = 0;
+        foreach ($d['passages'] ?? [] as $r) {
+            $a = (string) $r['atelier_id'];
+            if ($a !== '') {
+                $s = $db->prepare('SELECT COUNT(*) FROM ateliers WHERE id = ?'); $s->execute([$a]);
+                $dejaPasse = $db->prepare('SELECT COUNT(*) FROM collegues_passages WHERE fiche_id = ? AND atelier_id = ?'); $dejaPasse->execute([$id, $a]);
+                if (!(int) $s->fetchColumn() || (int) $dejaPasse->fetchColumn()) { $perdus++; continue; }
+            }
+            $db->prepare('INSERT INTO collegues_passages (id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, maj, par) VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),?) '
+                . 'ON DUPLICATE KEY UPDATE id = id')
+               ->execute([$r['id'], $id, $a, $r['date'], $r['outils'], $r['nature'], (int) $r['minutes'], $r['resolu'], $r['suite'], $r['suite_close'] === null ? null : (int) $r['suite_close'], $acteur]);
+            $rendus++;
+        }
+        $db->prepare('DELETE FROM collegues_corbeille WHERE id = ?')->execute([$id]);
+        api_journal($db, 'restaurerCollegue', $acteur, 'passages=' . $rendus . ' perdus=' . $perdus, '', 1, 0, '', '');
+        $db->commit();
+    } catch (Throwable $e) { $db->rollBack(); throw $e; }
+    return ['ok' => true, 'passagesPerdus' => $perdus] + collegues_lire($db);
+}
+
 // RGPD, conservation (décision de l'utilisateur du 05/12/2026 : 12 mois) : un passage disparaît 12 mois après sa date
 // (sans date : 12 mois après sa dernière modification) ; une fiche sans passage disparaît 12 mois après sa création.
 // Appelée à chaque connexion réussie, comme les autres purges. Jamais bloquante.
@@ -173,6 +241,7 @@ function collegues_purger(PDO $db, int $mois = COLLEGUES_MOIS): void
         collegues_schema($db);
         $limite = date('Y-m-d', strtotime("-$mois months"));
         $db->prepare("DELETE FROM collegues_passages WHERE (date <> '' AND date < ?) OR (date = '' AND maj < ?)")->execute([$limite, $limite . ' 00:00:00']);
+        $db->exec('DELETE FROM collegues_corbeille WHERE supprime_le < NOW() - INTERVAL ' . COLLEGUES_CORBEILLE_JOURS . ' DAY');
         $db->prepare("DELETE FROM collegues WHERE cree < ? AND NOT EXISTS (SELECT 1 FROM collegues_passages p WHERE p.fiche_id = collegues.id)")->execute([$limite]);
     } catch (Throwable) {
     }

@@ -1700,5 +1700,42 @@ $r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('
 verifier(count($r['fiches']) === 3 && $r['refus'] === [], 'même prénom, nom différent : deux personnes (pas de conflit)');
 appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([['op' => 'supprimerFiche', 'id' => 'sf_e']])]);
 
+// Corbeille des fiches (05/12/2026, décision de l'utilisateur : comme les ateliers) : 30 jours, restauration par tout conseiller.
+echo "API — Corbeille des fiches de collègues\n";
+$db->exec('DELETE FROM collegues_corbeille');
+$del = fn(string $id) => appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([['op' => 'supprimerFiche', 'id' => $id]])]);
+$corb = fn() => appel(['action' => 'getCollegues'], $U)['corbeille'];
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sf_k', 'DU TEST', 'Corbeille', '1970'), $passage('sr_k', 'sf_k', ['atelierId' => 'at_2', 'minutes' => 20])])]);
+$r = $del('sf_k');
+verifier(!in_array('sf_k', array_column($r['fiches'], 'id'), true) && !in_array('sr_k', array_column($r['rattachements'], 'id'), true) && count($r['corbeille']) === 1
+    && $r['corbeille'][0]['id'] === 'sf_k' && $r['corbeille'][0]['nbPassages'] === 1 && $r['corbeille'][0]['nom'] === 'DU TEST' && $r['corbeille'][0]['supprimePar'] === 'Conseiller Test', 'supprimer une fiche : retirée de la liste, copiée en Corbeille avec son passage');
+verifier((int) $db->query("SELECT COUNT(*) FROM journal WHERE action = 'ecrireCollegues' AND ref LIKE '%Corbeille%'")->fetchColumn() === 0, 'Corbeille : aucun nom dans le journal');
+$del('sf_k');
+verifier(count($corb()) === 1, 'rejeu de la suppression : une seule copie, rien d\'écrasé');
+$r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sf_k']);
+verifier(($r['ok'] ?? false) && $r['passagesPerdus'] === 0 && count($r['corbeille']) === 0 && in_array('sf_k', array_column($r['fiches'], 'id'), true)
+    && ($r['rattachements'][array_search('sr_k', array_column($r['rattachements'], 'id'), true)]['minutes'] ?? null) === 20, 'restaurer (simple conseiller) : fiche et passage rendus tels quels, Corbeille vidée');
+verifier(str_contains(appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sf_k'])['error'] ?? '', 'absente'), 'restaurer une fiche qui n\'est plus en Corbeille : message dédié');
+verifier((appel(['action' => 'restaurerCollegue'], ['id' => 'sf_k'])['auth'] ?? false) === true, 'restaurer sans jeton : refusé');
+// Homonyme créé entre-temps : refus, la copie reste en Corbeille.
+$del('sf_k');
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sf_k2', 'du test', 'CORBEILLE', '1970')])]);
+$r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sf_k']);
+verifier(($r['ok'] ?? true) === false && str_contains($r['error'], 'déjà ce nom') && count($corb()) === 1, 'restaurer : refusé si une autre fiche porte la même identité, copie gardée');
+$del('sf_k2');
+$db->prepare("UPDATE collegues_corbeille SET supprime_le = NOW() WHERE id = 'sf_k2'")->execute();
+// Atelier supprimé entre-temps : la fiche revient, pas le passage, et l'écran est prévenu.
+$db->exec("DELETE FROM ateliers WHERE id = 'at_2'");
+$r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sf_k']);
+verifier(($r['ok'] ?? false) && $r['passagesPerdus'] === 1 && !in_array('sr_k', array_column($r['rattachements'], 'id'), true), 'restaurer : passage d\'un atelier disparu abandonné et compté');
+$db->exec("INSERT IGNORE INTO ateliers (id, date, statut) VALUES ('at_2', '" . date('Y-m-d') . "', 'Planifié')");
+// Purge à 30 jours.
+$db->exec("UPDATE collegues_corbeille SET supprime_le = NOW() - INTERVAL 31 DAY WHERE id = 'sf_k2'");
+verifier(count($corb()) === 0, 'Corbeille : une fiche supprimée depuis plus de 30 jours est purgée');
+$db->exec("INSERT INTO collegues_corbeille (id, donnees, supprime_le, supprime_par) VALUES ('sf_vieux', '{}', NOW() - INTERVAL 29 DAY, 'X'), ('sf_perime', '{}', NOW() - INTERVAL 31 DAY, 'X')");
+collegues_purger($db, 12);
+verifier((int) $db->query("SELECT COUNT(*) FROM collegues_corbeille WHERE id = 'sf_perime'")->fetchColumn() === 0 && (int) $db->query("SELECT COUNT(*) FROM collegues_corbeille WHERE id = 'sf_vieux'")->fetchColumn() === 1, 'purge à la connexion : 31 jours supprimé, 29 jours gardé');
+$db->exec('DELETE FROM collegues_corbeille');
+
 echo $echecs ? "\n$echecs échec(s)\n" : "\nTous les tests passent.\n";
 exit($echecs ? 1 : 0);

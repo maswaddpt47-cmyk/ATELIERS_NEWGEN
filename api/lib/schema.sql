@@ -302,3 +302,14 @@ CREATE TABLE IF NOT EXISTS collegues_passages (
   KEY collegues_passages_fiche (fiche_id),
   KEY collegues_passages_atelier (atelier_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Corbeille des fiches de collègues (05/12/2026, décision de l'utilisateur : même comportement que les ateliers).
+-- Une fiche supprimée y reste 30 jours avec ses passages (une ligne, JSON), restaurable par tout conseiller.
+CREATE TABLE IF NOT EXISTS collegues_corbeille (
+  id           VARCHAR(64)  NOT NULL,
+  donnees      MEDIUMTEXT   NOT NULL,
+  supprime_le  DATETIME     NOT NULL,
+  supprime_par VARCHAR(100) NOT NULL DEFAULT '',
+  PRIMARY KEY (id),
+  KEY collegues_corbeille_le (supprime_le)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
