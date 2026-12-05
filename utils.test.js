@@ -1628,3 +1628,68 @@ describe('statistiques du suivi — date de l\'atelier à jour (AG-074, constat 
     assert.equal(suiviStats(d(), suiviPeriode('2026-11')).passages, 1);
   });
 });
+
+describe('suivi des collègues — année de naissance et valeurs suggérées (AG-075)', () => {
+  const U = require('./utils.js');
+  it('année de naissance : vide permise, 4 chiffres de 1940 à l\'année en cours', () => {
+    assert.equal(U.anneeNaissanceValide('', 2026), true); assert.equal(U.anneeNaissanceValide(' 1975 ', 2026), true);
+    assert.deepEqual(['1939', '2027', '75', 'abcd', '19750'].map(v => U.anneeNaissanceValide(v, 2026)), [false, false, false, false, false]);
+  });
+  it('mêmes nom et prénom : conflit sauf si les deux années sont connues et différentes', () => {
+    const a = { nom: 'DU TEST', prenom: 'Alice', annee: '1975' };
+    assert.equal(U.suiviMemeIdentite(a, { nom: 'du test', prenom: 'alice', annee: '1980' }), false);
+    assert.equal(U.suiviMemeIdentite(a, { nom: 'du test', prenom: 'alice', annee: '1975' }), true);
+    assert.equal(U.suiviMemeIdentite(a, { nom: 'du test', prenom: 'alice', annee: '' }), true);
+    assert.equal(U.suiviMemeIdentite(a, { nom: 'du test', prenom: 'bob', annee: '1975' }), false);
+  });
+  it('refus d\'une fiche : homonyme sans année refusé, avec années différentes accepté, année invalide refusée', () => {
+    const d = { fiches: [{ id: 'f1', nom: 'DU TEST', prenom: 'Alice', annee: '1975' }, { id: 'f2', nom: 'Exemple', prenom: 'Bob' }], rattachements: [] };
+    assert.match(U.suiviRaisonRefusFiche(d, 'f2', { nom: 'Du test', prenom: 'Alice', annee: '' }), /même|déjà ce nom/);
+    assert.equal(U.suiviRaisonRefusFiche(d, 'f2', { nom: 'Du test', prenom: 'Alice', annee: '1980' }), '');
+    assert.match(U.suiviRaisonRefusFiche(d, 'f2', { annee: '19' }), /4 chiffres/);
+  });
+  it('liste collée : un nom présent deux fois avec des années différentes = « homonyme », jamais rattaché au hasard', () => {
+    const fiches = [{ id: 'f1', nom: 'DU TEST', prenom: 'Alice', annee: '1975' }, { id: 'f2', nom: 'DU TEST', prenom: 'Alice', annee: '1980' }, { id: 'f3', nom: 'Exemple', prenom: 'Bob' }];
+    const r = U.rapprocherCollegues([{ nom: 'Du Test', prenom: 'alice' }, { nom: 'exemple', prenom: 'Bob' }, { nom: 'Neuf', prenom: 'Zoé' }], fiches);
+    assert.deepEqual(r.map(x => [x.statut, x.ficheId]), [['homonyme', null], ['existant', 'f3'], ['nouveau', null]]);
+  });
+  it('valeurs suggérées : sans doublon accent/casse, graphie la plus fréquente, triées ; vides ignorées', () => {
+    const f = [{ service: 'RH' }, { service: 'rh' }, { service: 'RH' }, { service: 'Ressources humaines' }, { service: ' ' }, {}];
+    assert.deepEqual(U.suiviValeursConnues(f, 'service'), ['Ressources humaines', 'RH']);
+    assert.equal(U.suiviCanon(f, 'service', ' rh '), 'RH');
+    assert.equal(U.suiviCanon(f, 'service', 'Finances'), 'Finances');
+    assert.equal(U.suiviCanon(f, 'service', ''), '');
+    // seule la casse et les accents ramènent à la graphie connue : la ponctuation distingue (Codex, 05/12/2026)
+    const g = [{ service: 'Pôle A/B' }];
+    assert.equal(U.suiviCanon(g, 'service', 'pole a b'), 'pole a b');
+    assert.equal(U.suiviCanon(g, 'service', 'POLE A/B'), 'Pôle A/B');
+  });
+});
+
+describe('suivi des collègues — opérations à envoyer au serveur (AG-076)', () => {
+  const U = require('./utils.js');
+  const F = (id, nom, extra = {}) => ({ id, nom, prenom: 'Zoé', annee: '', fonction: '', service: '', site: '', cree: '2026-12-05', ...extra });
+  const R = (id, fid, extra = {}) => ({ id, ficheId: fid, atelierId: 'a1', date: '2026-12-05', outils: ['Mail pro'], nature: 'Autre', minutes: 0, resolu: 'Sans objet', suite: '', ...extra });
+  it('rien ne change : aucune opération', () => {
+    const d = { fiches: [F('f1', 'A')], rattachements: [R('r1', 'f1')] };
+    assert.deepEqual(U.suiviDiff(d, JSON.parse(JSON.stringify(d))), []);
+  });
+  it('ajout : la fiche part avant son passage ; modification d\'un champ : une seule opération', () => {
+    const av = { fiches: [F('f1', 'A')], rattachements: [] };
+    const ap = { fiches: [F('f1', 'A'), F('f2', 'B')], rattachements: [R('r2', 'f2')] };
+    assert.deepEqual(U.suiviDiff(av, ap).map(o => o.op + ':' + (o.fiche ? o.fiche.id : o.r.id)), ['fiche:f2', 'rattachement:r2']);
+    const ap2 = { fiches: [F('f1', 'A', { annee: '1975' })], rattachements: [] };
+    assert.deepEqual(U.suiviDiff(av, ap2).map(o => o.op), ['fiche']);
+  });
+  it('suiteClose : false et absent sont deux états différents', () => {
+    const av = { fiches: [F('f1', 'A')], rattachements: [R('r1', 'f1', { suite: 'x' })] };
+    const ap = { fiches: av.fiches, rattachements: [R('r1', 'f1', { suite: 'x', suiteClose: false })] };
+    assert.equal(U.suiviDiff(av, ap).length, 1);
+  });
+  it('suppression d\'une fiche : une opération, sans « retirer » pour ses passages ; retrait d\'un passage seul : « retirer »', () => {
+    const av = { fiches: [F('f1', 'A'), F('f2', 'B')], rattachements: [R('r1', 'f1'), R('r2', 'f2')] };
+    assert.deepEqual(U.suiviDiff(av, { fiches: [F('f2', 'B')], rattachements: [R('r2', 'f2')] }), [{ op: 'supprimerFiche', id: 'f1' }]);
+    assert.deepEqual(U.suiviDiff(av, { fiches: av.fiches, rattachements: [R('r1', 'f1')] }), [{ op: 'retirer', id: 'r2' }]);
+  });
+});
+

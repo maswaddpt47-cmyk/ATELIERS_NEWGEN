@@ -5,17 +5,42 @@ const { test, expect } = require('@playwright/test');
 const ENTREE = { _id: 'e1', _n: 1, statut: 'Planifié', date: '2026-12-01', horaire: '09:00', ampm: 'AM', orienteur: 'CCAS', commune: 'AGEN (47000)', lieu: 'Mairie', thematique: 'Démarches en ligne', inscrits: 8, presents: 0, public: 'Séniors', conseiller: 'Alice Martin', co_animateur: '', structure_partenaire: '', residence: '', remarques: '', materiel: [], nb_ordinateurs: '', ouvert_a_tous: 'Non' };
 const STRUCTURES = ['France Services Santé', 'Mission locale'];
 
-async function serveur(page, { role = 'user', entree = ENTREE } = {}) {
-  const etat = { ecritures: [], listes: [] };
+async function serveur(page, { role = 'user', entree = ENTREE, collegues = null, panne = false } = {}) {
+  // collegues : état du serveur (fiches, rattachements) ; null = ancienne API sans suivi (réponse vide, la copie du navigateur sert)
+  const etat = { ecritures: [], listes: [], ops: [], lectures: 0, srv: collegues, panne, refusRestauration: null, restaurations: [] };
   await page.route('**/ateliers-numeriques.alwaysdata.net/**', async route => {
     const q = new URLSearchParams(route.request().postData() || ''); const url = route.request().url();
     const action = q.get('action') || new URL(url).searchParams.get('action');
     let r = { ok: true };
     if (action === 'checkPassword') r = { ok: true, role, token: 'c'.repeat(64) };
     else if (action === 'getComptes') r = { ok: true, comptes: [{ conseiller: 'Alice Martin', role: 'admin', actif: 'OUI' }, { conseiller: 'Bruno Durand', role: 'user', actif: 'OUI' }], maintenance: false, maintenance_msg: '' };
-    else if (action === 'getAll') r = { ok: true, years: [2026], entries: [entree], lists: { statuts: ['Planifié', 'Réalisé'], conseillers: ['Alice Martin', 'Bruno Durand', 'Claire Petit'], publics: ['Séniors'], materiels: [], structures: STRUCTURES }, visibility: { saisie: true, historique: true, dashboard: true, carte: true, bingo: true, calendrier: true, agenda: true, roadmap: true, gestion_ordi: true }, conseiller_colors: {}, conseillers_inactifs: [], stockOrdinateurs: 10, materielsCaches: [], tickets: { nouveaux: 0, derniere_reponse: '' } };
+    else if (action === 'getAll') r = { ok: true, years: [2026], entries: [entree], lists: { statuts: ['Planifié', 'Réalisé'], conseillers: ['Alice Martin', 'Bruno Durand', 'Claire Petit'], publics: ['Séniors'], materiels: [], structures: STRUCTURES }, visibility: { saisie: true, historique: true, dashboard: true, carte: true, bingo: true, calendrier: true, agenda: true, roadmap: true, gestion_ordi: true, corbeille: true }, conseiller_colors: {}, conseillers_inactifs: [], stockOrdinateurs: 10, materielsCaches: [], tickets: { nouveaux: 0, derniere_reponse: '' } };
     else if (action === 'saveEntry') { const e = JSON.parse(q.get('entry') || '{}'); etat.ecritures.push(e); r = { ok: true, _id: e._id }; }
     else if (action === 'saveLists') { etat.listes.push(JSON.parse(q.get('lists') || '{}')); }
+    else if (action === 'getCollegues' && etat.srv && ++etat.lectures) r = { ok: true, fiches: etat.srv.fiches, rattachements: etat.srv.rattachements, corbeille: etat.srv.corbeille || [] };
+    else if (action === 'ecrireCollegues') {
+      if (etat.panne) { await route.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false,"error":"Panne simulée"}' }); return; }
+      const ops = JSON.parse(q.get('ops') || '[]'); etat.ops.push(...ops);
+      if (etat.srv) {
+        ops.forEach(o => {
+          if (o.op === 'fiche') etat.srv.fiches = etat.srv.fiches.filter(f => f.id !== o.fiche.id).concat([o.fiche]);
+          else if (o.op === 'rattachement') etat.srv.rattachements = etat.srv.rattachements.filter(x => x.id !== o.r.id).concat([o.r]);
+          else if (o.op === 'supprimerFiche') { const f = etat.srv.fiches.find(x => x.id === o.id); if (f) { etat.srv.corbeille = (etat.srv.corbeille || []).concat([{ id: f.id, nom: f.nom, prenom: f.prenom, annee: f.annee || '', nbPassages: etat.srv.rattachements.filter(x => x.ficheId === o.id).length, supprimeLe: '2026-12-05 10:00:00', supprimePar: 'Alice Martin', _passages: etat.srv.rattachements.filter(x => x.ficheId === o.id), _fiche: f }]); } etat.srv.fiches = etat.srv.fiches.filter(f => f.id !== o.id); etat.srv.rattachements = etat.srv.rattachements.filter(x => x.ficheId !== o.id); }
+          else if (o.op === 'retirer') etat.srv.rattachements = etat.srv.rattachements.filter(x => x.id !== o.id);
+        });
+        r = { ok: true, refus: [], fiches: etat.srv.fiches, rattachements: etat.srv.rattachements, corbeille: etat.srv.corbeille || [] };
+      }
+    }
+    else if (action === 'restaurerCollegue' && etat.srv) {
+      etat.restaurations = (etat.restaurations || []).concat([q.get('id')]);
+      const c = (etat.srv.corbeille || []).find(x => x.id === q.get('id'));
+      if (etat.refusRestauration || !c) r = { ok: false, error: etat.refusRestauration || 'Fiche absente de la corbeille (déjà restaurée ou purgée)' };
+      else {
+        etat.srv.fiches = etat.srv.fiches.concat([c._fiche]); etat.srv.rattachements = etat.srv.rattachements.concat(c._passages);
+        etat.srv.corbeille = etat.srv.corbeille.filter(x => x.id !== c.id);
+        r = { ok: true, passagesPerdus: etat.passagesPerdus || 0, fiches: etat.srv.fiches, rattachements: etat.srv.rattachements, corbeille: etat.srv.corbeille };
+      }
+    }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(r) });
   });
   return etat;
@@ -147,6 +172,97 @@ test('Page Collègues : vue d\'ensemble, recherche, suites ouvertes comptées', 
   expect(errs).toEqual([]);
 });
 
+test('Serveur — une modification part au serveur sous forme d\'opérations, et un autre navigateur retrouve les fiches', async ({ page, baseURL }) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  const etat = await serveur(page, { collegues: { fiches: JSON.parse(JSON.stringify(DONNEES.fiches)), rattachements: JSON.parse(JSON.stringify(DONNEES.rattachements)) } });
+  await ouvrirPage(page, baseURL, { fiches: [], rattachements: [] });
+  // la copie du navigateur est vide : les fiches viennent du serveur
+  await expect(page.locator('[data-fiche]')).toHaveCount(2);
+  const bob = page.locator('[data-fiche="sf_bob"]');
+  await bob.getByRole('button').first().click();
+  await bob.getByLabel('Service de la fiche').fill('Direction');
+  await bob.getByRole('button', { name: 'Enregistrer la fiche' }).click();
+  await expect.poll(() => etat.ops.length).toBe(1);
+  expect(etat.ops[0].op).toBe('fiche'); expect(etat.ops[0].fiche.service).toBe('Direction');
+  expect(etat.srv.fiches.find(f => f.id === 'sf_bob').service).toBe('Direction');
+  expect(errs).toEqual([]);
+});
+
+test('Serveur — la reprise de la copie du navigateur n\'ajoute que les fiches absentes, sans remplacer celles du serveur', async ({ page, baseURL }) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  const srv = { fiches: [{ ...DONNEES.fiches[1], service: 'Récent' }], rattachements: [] };
+  const etat = await serveur(page, { collegues: srv });
+  // copie locale ancienne : même fiche (autre service) + une fiche que le serveur ne connaît pas
+  await ouvrirPage(page, baseURL, { fiches: [{ ...DONNEES.fiches[1], service: 'Ancien' }, { ...DONNEES.fiches[0] }], rattachements: [] });
+  await expect.poll(() => etat.ops.length).toBe(1);
+  expect(etat.ops[0].op).toBe('fiche'); expect(etat.ops[0].fiche.id).toBe('sf_zoe');
+  expect(etat.srv.fiches.find(f => f.id === 'sf_bob').service).toBe('Récent');   // jamais remplacée par l'ancienne copie
+  await expect(page.locator('[data-fiche]')).toHaveCount(2);
+  expect(errs).toEqual([]);
+});
+
+test('Serveur — panne : l\'écriture reste en file, la copie locale est à jour, puis rejouée au chargement suivant', async ({ page, baseURL }) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  const etat = await serveur(page, { collegues: { fiches: JSON.parse(JSON.stringify(DONNEES.fiches)), rattachements: JSON.parse(JSON.stringify(DONNEES.rattachements)) }, panne: true });
+  await ouvrirPage(page, baseURL);
+  const bob = page.locator('[data-fiche="sf_bob"]');
+  await bob.getByRole('button').first().click();
+  await bob.getByLabel('Site de la fiche').fill('Villeneuve');
+  await bob.getByRole('button', { name: 'Enregistrer la fiche' }).click();
+  await expect(page.getByText(/enregistrement serveur différé/)).toBeVisible();
+  expect((await lire(page)).fiches.find(f => f.id === 'sf_bob').site).toBe('Villeneuve');   // la copie locale est à jour
+  const file = await page.evaluate(() => JSON.parse(localStorage.getItem('suivi_collegues_file_v1')));
+  expect(file.length).toBe(1);
+  expect(etat.srv.fiches.find(f => f.id === 'sf_bob').site).toBe('');   // le serveur n'a rien reçu
+  // la panne dure : au rechargement, la copie locale non envoyée n'est pas écrasée par l'état (ancien) du serveur
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Collègues/ }).first().click();
+  await page.waitForTimeout(1200);   // laisse au chargement le temps de lire le serveur, s'il le faisait (sa réponse, ancienne, écraserait la copie)
+  await expect(page.locator('[data-fiche="sf_bob"]')).toBeVisible();
+  expect((await lire(page)).fiches.find(f => f.id === 'sf_bob').site).toBe('Villeneuve');
+  expect((await page.evaluate(() => JSON.parse(localStorage.getItem('suivi_collegues_file_v1')))).length).toBe(1);
+  etat.panne = false;   // le serveur revient : la file est rejouée au prochain chargement de l'écran
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /Collègues/ }).first().click();
+  await expect.poll(() => etat.srv.fiches.find(f => f.id === 'sf_bob').site).toBe('Villeneuve');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('suivi_collegues_file_v1')))).toEqual([]);
+  expect(errs).toEqual([]);
+});
+
+test('Page Collègues : année de naissance (homonymes) et graphies suggérées pour le service', async ({ page, baseURL }) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  await serveur(page);
+  await ouvrirPage(page, baseURL);
+  const bob = page.locator('[data-fiche="sf_bob"]');
+  await bob.getByRole('button').first().click();
+  // la liste de suggestions reprend les services déjà saisis
+  await expect(page.locator('datalist#suivi-service option[value="Social"]')).toHaveCount(1);
+  // le service saisi à la main est ramené à la graphie connue (casse et accents ignorés)
+  await bob.getByLabel('Service de la fiche').fill('social');
+  await bob.getByLabel('Année de naissance de la fiche').fill('19');
+  await bob.getByRole('button', { name: 'Enregistrer la fiche' }).click();
+  await expect(bob.getByRole('alert')).toContainText('4 chiffres');
+  await bob.getByLabel('Année de naissance de la fiche').fill('1975');
+  await bob.getByRole('button', { name: 'Enregistrer la fiche' }).click();
+  const f = (await lire(page)).fiches.find(x => x.id === 'sf_bob');
+  expect([f.service, f.annee]).toEqual(['Social', '1975']);
+  // un homonyme exact : refusé sans année, accepté avec une autre année que celle de l'autre fiche
+  const zoe = page.locator('[data-fiche="sf_zoe"]');
+  await zoe.getByRole('button').first().click();
+  await zoe.getByLabel('Année de naissance de la fiche').fill('1980');
+  await zoe.getByRole('button', { name: 'Enregistrer la fiche' }).click();
+  await bob.getByRole('button').first().click();
+  await bob.getByLabel('Nom de la fiche', { exact: true }).fill('Fictive');
+  await bob.getByLabel('Prénom de la fiche').fill('Zoé');
+  await bob.getByLabel('Année de naissance de la fiche').fill('');
+  await bob.getByRole('button', { name: 'Enregistrer la fiche' }).click();
+  await expect(bob.getByRole('alert')).toContainText('année de naissance');
+  await bob.getByLabel('Année de naissance de la fiche').fill('1975');
+  await bob.getByRole('button', { name: 'Enregistrer la fiche' }).click();
+  expect((await lire(page)).fiches.filter(x => x.nom === 'Fictive' && x.prenom === 'Zoé').map(x => x.annee).sort()).toEqual(['1975', '1980']);
+  expect(errs).toEqual([]);
+});
+
 test('Page Collègues : modifier l\'identité, refus d\'un doublon avec sa raison, modifier un rattachement', async ({ page, baseURL }) => {
   const errs = []; page.on('pageerror', e => errs.push(e.message));
   await serveur(page);
@@ -192,7 +308,7 @@ test('Page Collègues : retirer un rattachement et supprimer une fiche demandent
   await zoe.getByRole('button', { name: /Retirer le rattachement du 2026-11-10/ }).click();
   expect((await lire(page)).rattachements.map(r => r.id).sort()).toEqual(['sr_1', 'sr_3']);
   await zoe.getByRole('button', { name: /Supprimer la fiche/ }).click();
-  expect(messages.some(m => /Supprimer la fiche de Zoé Fictive/.test(m) && /définitive/.test(m))).toBe(true);
+  expect(messages.some(m => /Supprimer la fiche de Zoé Fictive/.test(m) && /30 jours/.test(m) && !/définitive/.test(m))).toBe(true);
   const stock = await lire(page);
   expect(stock.fiches.map(f => f.id)).toEqual(['sf_bob']);
   expect(stock.rattachements.map(r => r.id)).toEqual(['sr_3']);   // les rattachements de la fiche supprimée partent avec elle
@@ -316,5 +432,92 @@ test('Dashboard — onglet Collègues : un atelier déplacé est compté dans so
   await choix.selectOption('2026-12');
   const texte = await page.locator('body').innerText();
   const i = texte.indexOf('Passages'); expect(texte.slice(Math.max(0, i - 12), i).trim()).toMatch(/1$/);
+  expect(errs).toEqual([]);
+});
+
+test('Serveur — Corbeille : une fiche supprimée reste 30 jours, se restaure avec ses rattachements, un refus du serveur est dit', async ({ page, baseURL }) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  page.on('dialog', d => d.accept());
+  const etat = await serveur(page, { collegues: { fiches: JSON.parse(JSON.stringify(DONNEES.fiches)), rattachements: JSON.parse(JSON.stringify(DONNEES.rattachements)) } });
+  await ouvrirPage(page, baseURL, { fiches: [], rattachements: [] });
+  await expect(page.locator('[data-fiche]')).toHaveCount(2);
+  await expect(page.locator('[data-corbeille]')).toHaveCount(0);   // rien de supprimé : pas de section
+  const zoe = page.locator('[data-fiche="sf_zoe"]');
+  await zoe.getByRole('button').first().click();
+  await zoe.getByRole('button', { name: /Supprimer la fiche/ }).click();
+  await expect(page.locator('[data-fiche]')).toHaveCount(1);
+  const ligne = page.locator('[data-corbeille-fiche="sf_zoe"]');
+  await expect(ligne).toContainText('Zoé Fictive');
+  await expect(ligne).toContainText('2 rattachements');
+  await expect(ligne).toContainText('par Alice Martin');
+  // refus du serveur : la raison est affichée, la fiche reste en Corbeille
+  etat.refusRestauration = 'Une autre fiche porte déjà ce nom et ce prénom';
+  await ligne.getByRole('button', { name: /Restaurer/ }).click();
+  await expect(page.getByText('Une autre fiche porte déjà ce nom et ce prénom')).toBeVisible();
+  await expect(page.locator('[data-fiche]')).toHaveCount(1);
+  await expect(ligne).toHaveCount(1);
+  // restauration réussie : fiche et rattachements reviennent, la section disparaît
+  etat.refusRestauration = null;
+  await ligne.getByRole('button', { name: /Restaurer/ }).click();
+  await expect(page.locator('[data-fiche]')).toHaveCount(2);
+  await expect(page.locator('[data-corbeille]')).toHaveCount(0);
+  expect(etat.restaurations).toEqual(['sf_zoe', 'sf_zoe']);
+  expect((await lire(page)).rattachements.filter(r => r.ficheId === 'sf_zoe').length).toBe(2);
+  expect(errs).toEqual([]);
+});
+
+test('Serveur — Corbeille : pas de restauration tant que des modifications attendent leur envoi', async ({ page, baseURL }) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  page.on('dialog', d => d.accept());
+  const ancienne = { id: 'sf_ancienne', nom: 'Ancienne', prenom: 'Léa', fonction: '', service: '', site: '', cree: '2026-11-01' };
+  const etat = await serveur(page, { collegues: { fiches: JSON.parse(JSON.stringify(DONNEES.fiches)), rattachements: JSON.parse(JSON.stringify(DONNEES.rattachements)),
+    corbeille: [{ id: 'sf_ancienne', nom: 'Ancienne', prenom: 'Léa', annee: '', nbPassages: 0, supprimeLe: '2026-12-01 09:00:00', supprimePar: 'Bruno Durand', _fiche: ancienne, _passages: [] }] } });
+  await ouvrirPage(page, baseURL, { fiches: [], rattachements: [] });
+  await expect(page.locator('[data-corbeille-fiche="sf_ancienne"]')).toHaveCount(1);
+  etat.panne = true;   // le serveur refuse les écritures : la suppression reste en file
+  const bob = page.locator('[data-fiche="sf_bob"]');
+  await bob.getByRole('button').first().click();
+  await bob.getByRole('button', { name: /Supprimer la fiche/ }).click();
+  await page.locator('[data-corbeille-fiche="sf_ancienne"]').getByRole('button', { name: /Restaurer/ }).click();
+  await expect(page.getByText(/attendent encore leur envoi/)).toBeVisible();
+  expect(etat.restaurations).toEqual([]);   // rien n'est parti : une suppression en attente ne doit pas passer après une restauration
+  expect(errs).toEqual([]);
+});
+
+const DEJA_VOLET = { fiches: DEJA.fiches, rattachements: [{ ...DEJA.rattachements[0], atelierId: 'e1' }] };
+test('Volet — Collègues : la ✕ d\'un rattaché demande confirmation, et seul ce rattachement part (la fiche reste)', async ({ page, baseURL }) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  const messages = []; let reponse = false; page.on('dialog', d => { messages.push(d.message()); reponse ? d.accept() : d.dismiss(); });
+  await serveur(page);
+  const volet = await ouvrirOnglet(page, baseURL, DEJA_VOLET);
+  await volet.getByRole('button', { name: 'Retirer Fictive' }).click();
+  expect(messages.length).toBe(1); expect(messages[0]).toMatch(/Retirer Zoé Fictive de cet atelier/); expect(messages[0]).toMatch(/fiche est conservée/);
+  expect((await page.evaluate(c => JSON.parse(localStorage.getItem(c)), CLE)).rattachements.length).toBe(1);   // refusé : rien retiré
+  reponse = true;
+  await volet.getByRole('button', { name: 'Retirer Fictive' }).click();
+  await expect.poll(async () => (await page.evaluate(c => JSON.parse(localStorage.getItem(c)), CLE)).rattachements.length).toBe(0);
+  expect((await page.evaluate(c => JSON.parse(localStorage.getItem(c)), CLE)).fiches.length).toBe(1);   // la fiche est conservée
+  expect(errs).toEqual([]);
+});
+
+test('Serveur — Corbeille : une fiche supprimée se restaure aussi depuis l\'onglet 🗑️ Corbeille', async ({ page, baseURL }) => {
+  const errs = []; page.on('pageerror', e => errs.push(e.message));
+  page.on('dialog', d => d.accept());
+  const etat = await serveur(page, { collegues: { fiches: JSON.parse(JSON.stringify(DONNEES.fiches)), rattachements: JSON.parse(JSON.stringify(DONNEES.rattachements)) } });
+  await ouvrirPage(page, baseURL, { fiches: [], rattachements: [] });
+  const zoe = page.locator('[data-fiche="sf_zoe"]');
+  await zoe.getByRole('button').first().click();
+  await zoe.getByRole('button', { name: /Supprimer la fiche/ }).click();
+  await expect(page.locator('[data-corbeille-fiche="sf_zoe"]')).toHaveCount(1);
+  await page.getByRole('button', { name: /Corbeille/ }).first().dispatchEvent('click');   // l'onglet Corbeille des ateliers (le toast de suppression recouvre la barre du bas)
+  await expect(page.getByText('Aucun atelier supprimé.')).toBeVisible();
+  await page.mouse.move(900, 500); await page.waitForTimeout(600);   // la barre latérale (survolée au clic sur Corbeille) se replie : sinon elle recouvre le bouton
+  const ligne = page.locator('[data-corbeille-fiche="sf_zoe"]');
+  await expect(ligne).toContainText('Zoé Fictive');
+  await ligne.getByRole('button', { name: /Restaurer/ }).click();
+  await expect(page.locator('[data-corbeille]')).toHaveCount(0);
+  expect(etat.restaurations).toEqual(['sf_zoe']);
+  await page.getByRole('button', { name: /Collègues/ }).first().click();
+  await expect(page.locator('[data-fiche]')).toHaveCount(2);
   expect(errs).toEqual([]);
 });
