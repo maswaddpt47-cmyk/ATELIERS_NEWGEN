@@ -5,10 +5,11 @@
 conseiller (page « Collègues » et onglet 🗑️ Corbeille), année de naissance facultative, valeurs suggérées. Décisions de
 l'utilisateur (05/12) : tout conseiller voit et modifie toutes les fiches comme les ateliers ; pas d'attente du DPD ; pas
 d'interrupteur Admin ; confirmation sur la ✕ du volet. NEWGEN `main` : serveur `2f5b8c1` (API déployée ✅ ; pages relancées à la
-main après une panne GitHub, ✅) puis écran porté (commit suivant) ; NextStep `main` `8dda8ea` (pages ✅). **Restent** :
-inscription au registre RGPD (`ateliers-backups`) des tables `collegues*` (12 mois ; Corbeille 30 jours), séparation de la
-copie locale par compte (Codex, AG-076), règle des homonymes sans année dans un collage, bouton « Supprimer la fiche » à
-remonter en haut de la fiche (mobile). Annonce « Nouveautés » : après la démo du 08/12/2026, accord explicite sur le texte
+main après une panne GitHub, ✅) puis écran porté (commit suivant) ; NextStep `main` `8dda8ea` (pages ✅). **Fait le 05/12** : fiche T8 du registre RGPD (`ateliers-backups` `93991dd`, V0.8 non remise corrigée sur place), copie locale
+séparée par compte, boutons de la fiche en haut, consigne « pas de donnée de santé ». **Restent** : avis du DPO sur T8
+(écarts 16 et 17 du registre : mention d'information, suppression définitive immédiate), règle des homonymes sans année dans
+un collage (comportement actuel gardé : une seule fiche candidate = même personne), contrôle de la livraison par Codex (bloc
+AG-076). Annonce « Nouveautés » : après la démo du 08/12/2026, accord explicite sur le texte
 requis. Aucun chiffre du suivi dans le bilan mensuel avant l'audit de la règle 33. Piège : ne jamais `git add -A` dans un
 worktree où `node_modules` est un lien symbolique.
 
