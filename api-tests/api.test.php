@@ -1736,6 +1736,24 @@ $db->exec("INSERT INTO collegues_corbeille (id, donnees, supprime_le, supprime_p
 collegues_purger($db, 12);
 verifier((int) $db->query("SELECT COUNT(*) FROM collegues_corbeille WHERE id = 'sf_perime'")->fetchColumn() === 0 && (int) $db->query("SELECT COUNT(*) FROM collegues_corbeille WHERE id = 'sf_vieux'")->fetchColumn() === 1, 'purge à la connexion : 31 jours supprimé, 29 jours gardé');
 $db->exec('DELETE FROM collegues_corbeille');
+// Restauration : un passage déjà au-delà de 12 mois n'est pas ressuscité ; un identifiant de passage déjà pris n'est pas compté « rendu » ; rejeu sans effet = pas de ligne de journal.
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sg_k', 'DU TEST', 'Ancien', '1971'), $passage('sgr_vieux', 'sg_k', ['atelierId' => '', 'date' => date('Y-m-d', strtotime('-3 months'))]), $passage('sgr_pris', 'sg_k', ['atelierId' => ''])])]);
+$del('sg_k');
+$d = json_decode((string) $db->query("SELECT donnees FROM collegues_corbeille WHERE id = 'sg_k'")->fetchColumn(), true);
+foreach ($d['passages'] as &$pp) if ($pp['id'] === 'sgr_vieux') $pp['date'] = date('Y-m-d', strtotime('-14 months'));
+unset($pp);
+$db->prepare("UPDATE collegues_corbeille SET donnees = ? WHERE id = 'sg_k'")->execute([json_encode($d)]);
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sg_autre', 'DU TEST', 'Autre', '1980'), $passage('sgr_pris', 'sg_autre', ['atelierId' => ''])])]);
+$r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sg_k']);
+verifier(($r['ok'] ?? false) && $r['passagesPerdus'] === 2 && !in_array('sgr_vieux', array_column($r['rattachements'], 'id'), true)
+    && ($r['rattachements'][array_search('sgr_pris', array_column($r['rattachements'], 'id'), true)]['ficheId'] ?? '') === 'sg_autre', 'restaurer : passage de plus de 12 mois non ressuscité, identifiant déjà pris compté perdu');
+$avant = (int) $db->query("SELECT COUNT(*) FROM journal WHERE action = 'ecrireCollegues'")->fetchColumn();
+$op = [$fiche('sg_autre', 'DU TEST', 'Autre', '1980'), $passage('sgr_pris', 'sg_autre', ['atelierId' => ''])];
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode($op)]);
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$passage('sgr_pris', 'sg_autre', ['atelierId' => ''])])]);
+verifier((int) $db->query("SELECT COUNT(*) FROM journal WHERE action = 'ecrireCollegues'")->fetchColumn() === $avant + 1, 'rejeu identique de passage : aucune ligne de journal ajoutée (la fiche réécrite en compte une)');
+$db->exec("DELETE FROM collegues WHERE id IN ('sg_k','sg_autre')"); $db->exec("DELETE FROM collegues_passages WHERE fiche_id IN ('sg_k','sg_autre')");
+$db->exec('DELETE FROM collegues_corbeille');
 
 echo $echecs ? "\n$echecs échec(s)\n" : "\nTous les tests passent.\n";
 exit($echecs ? 1 : 0);

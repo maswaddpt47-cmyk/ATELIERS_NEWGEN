@@ -79,6 +79,15 @@ function collegues_lire(PDO $db): array
     return ['fiches' => $fiches, 'rattachements' => $r, 'corbeille' => $c];
 }
 
+// Verrou nommé : une seule écriture ou restauration du suivi à la fois (unicité de la paire fiche–atelier et des identités, sans clé
+// d'unicité possible en base car l'atelier peut être vide). Libéré dans tous les cas (Codex, AG-076, 05/12/2026).
+function collegues_verrou(PDO $db, bool $prendre): bool
+{
+    if ($prendre) { $s = $db->query("SELECT GET_LOCK('collegues_ecriture', 10)"); return (int) $s->fetchColumn() === 1; }
+    $db->query("SELECT RELEASE_LOCK('collegues_ecriture')")->fetchColumn();
+    return true;
+}
+
 function action_get_collegues(PDO $db): array
 {
     collegues_schema($db);
@@ -95,6 +104,7 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
     $refus = [];
     $n = ['fiches' => 0, 'passages' => 0, 'suppr' => 0];
     $annee_max = (int) date('Y');
+    if (!collegues_verrou($db, true)) return ['ok' => false, 'error' => 'Suivi occupé, réessaie dans un instant'];
     $db->beginTransaction();
     try {
         foreach ($ops as $i => $op) {
@@ -162,7 +172,7 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
                 $s = $db->prepare('SELECT id, nom, prenom, annee, fonction, service, site, cree FROM collegues WHERE id = ? FOR UPDATE'); $s->execute([$id]);
                 $fiche = $s->fetch(PDO::FETCH_ASSOC);
                 if ($fiche) {
-                    $s = $db->prepare('SELECT id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close FROM collegues_passages WHERE fiche_id = ?'); $s->execute([$id]);
+                    $s = $db->prepare('SELECT id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, maj FROM collegues_passages WHERE fiche_id = ?'); $s->execute([$id]);
                     $db->prepare('REPLACE INTO collegues_corbeille (id, donnees, supprime_le, supprime_par) VALUES (?, ?, NOW(), ?)')
                        ->execute([$id, json_encode(['fiche' => $fiche, 'passages' => $s->fetchAll(PDO::FETCH_ASSOC)], JSON_UNESCAPED_UNICODE), $acteur]);
                 }
@@ -176,9 +186,12 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
                 $refus[] = ['op' => $i, 'raison' => 'Opération inconnue'];
             }
         }
-        api_journal($db, 'ecrireCollegues', $acteur, 'fiches=' . $n['fiches'] . ' passages=' . $n['passages'] . ' suppr=' . $n['suppr'] . ' refus=' . count($refus), '', 1, 0, '', '');
+        // Un rejeu sans aucun effet n'ajoute pas de ligne au journal.
+        if ($n['fiches'] + $n['passages'] + $n['suppr'] + count($refus) > 0)
+            api_journal($db, 'ecrireCollegues', $acteur, 'fiches=' . $n['fiches'] . ' passages=' . $n['passages'] . ' suppr=' . $n['suppr'] . ' refus=' . count($refus), '', 1, 0, '', '');
         $db->commit();
-    } catch (Throwable $e) { $db->rollBack(); throw $e; }
+    } catch (Throwable $e) { $db->rollBack(); collegues_verrou($db, false); throw $e; }
+    collegues_verrou($db, false);
     return ['ok' => true, 'refus' => $refus] + collegues_lire($db);
 }
 
@@ -191,6 +204,7 @@ function action_restaurer_collegue(PDO $db, array $p, string $acteur): array
     if ($id === '') return ['ok' => false, 'error' => 'Identifiant manquant'];
     collegues_schema($db);
     $db->exec('DELETE FROM collegues_corbeille WHERE supprime_le < NOW() - INTERVAL ' . COLLEGUES_CORBEILLE_JOURS . ' DAY');
+    if (!collegues_verrou($db, true)) return ['ok' => false, 'error' => 'Suivi occupé, réessaie dans un instant'];
     $db->beginTransaction();
     try {
         $s = $db->prepare('SELECT donnees FROM collegues_corbeille WHERE id = ? FOR UPDATE'); $s->execute([$id]);
@@ -209,26 +223,32 @@ function action_restaurer_collegue(PDO $db, array $p, string $acteur): array
                 }
             }
         }
-        if ($err !== null) { $db->rollBack(); return ['ok' => false, 'error' => $err]; }
+        if ($err !== null) { $db->rollBack(); collegues_verrou($db, false); return ['ok' => false, 'error' => $err]; }
         $db->prepare('INSERT INTO collegues (id, nom, prenom, annee, fonction, service, site, cree, maj, par) VALUES (?,?,?,?,?,?,?,?,NOW(),?)')
            ->execute([$id, $f['nom'], $f['prenom'], $f['annee'], $f['fonction'], $f['service'], $f['site'], $f['cree'], $acteur]);
         $perdus = 0; $rendus = 0;
+        $limite = date('Y-m-d', strtotime('-' . COLLEGUES_MOIS . ' months'));
         foreach ($d['passages'] ?? [] as $r) {
             $a = (string) $r['atelier_id'];
+            $maj = (string) ($r['maj'] ?? '');
+            // Un passage déjà au-delà de la conservation n'est pas ressuscité par la restauration (compté comme perdu).
+            if (($r['date'] !== '' && $r['date'] < $limite) || ($r['date'] === '' && $maj !== '' && $maj < $limite . ' 00:00:00')) { $perdus++; continue; }
             if ($a !== '') {
                 $s = $db->prepare('SELECT COUNT(*) FROM ateliers WHERE id = ?'); $s->execute([$a]);
                 $dejaPasse = $db->prepare('SELECT COUNT(*) FROM collegues_passages WHERE fiche_id = ? AND atelier_id = ?'); $dejaPasse->execute([$id, $a]);
                 if (!(int) $s->fetchColumn() || (int) $dejaPasse->fetchColumn()) { $perdus++; continue; }
             }
-            $db->prepare('INSERT INTO collegues_passages (id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, maj, par) VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),?) '
-                . 'ON DUPLICATE KEY UPDATE id = id')
-               ->execute([$r['id'], $id, $a, $r['date'], $r['outils'], $r['nature'], (int) $r['minutes'], $r['resolu'], $r['suite'], $r['suite_close'] === null ? null : (int) $r['suite_close'], $acteur]);
-            $rendus++;
+            $ins = $db->prepare('INSERT INTO collegues_passages (id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, maj, par) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) '
+                . 'ON DUPLICATE KEY UPDATE id = id');
+            $ins->execute([$r['id'], $id, $a, $r['date'], $r['outils'], $r['nature'], (int) $r['minutes'], $r['resolu'], $r['suite'], $r['suite_close'] === null ? null : (int) $r['suite_close'],
+                $maj !== '' ? $maj : date('Y-m-d H:i:s'), $acteur]);
+            if ($ins->rowCount() === 1) $rendus++; else $perdus++;   // identifiant déjà pris : rien d'inséré, donc perdu et non rendu
         }
         $db->prepare('DELETE FROM collegues_corbeille WHERE id = ?')->execute([$id]);
         api_journal($db, 'restaurerCollegue', $acteur, 'passages=' . $rendus . ' perdus=' . $perdus, '', 1, 0, '', '');
         $db->commit();
-    } catch (Throwable $e) { $db->rollBack(); throw $e; }
+    } catch (Throwable $e) { $db->rollBack(); collegues_verrou($db, false); throw $e; }
+    collegues_verrou($db, false);
     return ['ok' => true, 'passagesPerdus' => $perdus] + collegues_lire($db);
 }
 

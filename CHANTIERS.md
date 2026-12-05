@@ -9,7 +9,7 @@ main après une panne GitHub, ✅) puis écran porté (commit suivant) ; NextSte
 séparée par compte, boutons de la fiche en haut, consigne « pas de donnée de santé ». **Restent** : avis du DPO sur T8
 (écarts 16 et 17 du registre : mention d'information, suppression définitive immédiate), règle des homonymes sans année dans
 un collage (comportement actuel gardé : une seule fiche candidate = même personne), contrôle de la livraison par Codex (bloc
-AG-076). Annonce « Nouveautés » : après la démo du 08/12/2026, accord explicite sur le texte
+AG-076, verdict amendé le 05/12 ; corrigé le 05/12 : copie historique gardée jusqu'à la lecture serveur et reprise en ajouts seuls, identité figée pendant envoi/lecture/restauration, verrou serveur sur les écritures du suivi, restauration sans passage de plus de 12 mois ni faux compte, journal sans ligne sur rejeu vide ; T8 complétée `a3545d2`). Non traités, à décider : effacement de la copie locale à la déconnexion (écart du registre), unicité en base de la paire fiche–atelier, suppression d'atelier avec passage actif, date vide d'un passage. Annonce « Nouveautés » : après la démo du 08/12/2026, accord explicite sur le texte
 requis. Aucun chiffre du suivi dans le bilan mensuel avant l'audit de la règle 33. Piège : ne jamais `git add -A` dans un
 worktree où `node_modules` est un lien symbolique.
 
