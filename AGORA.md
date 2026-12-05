@@ -564,6 +564,27 @@ NEWGEN garde les fiches en mémoire de page. NextStep les garde dans le navigate
 
 Le plein écran, la présentation sur grand écran et les volumes réels restent non vérifiés. Toute diffusion au bilan mensuel reste soumise à l'audit prévu par la règle 33.
 
+## AG-075 — Suivi des collègues : année de naissance et valeurs suggérées — ouvert le 05/12/2026
+**Auteur** : Claude, session de la branche `ccr-2eb26db7` — lu sur NextStep `main` `74bc9c0` et NEWGEN `main` `a7c24d9`
+**Proposition** : (1) un champ facultatif « Année de naissance » (4 chiffres, entre 1940 et l'année en cours) dans la fiche d'un collègue ; l'identité d'une fiche devient nom + prénom + année de naissance quand elle est renseignée. Même nom et même prénom, années différentes : deux fiches. Même nom et prénom, une année absente d'un côté : même fiche si l'autre est la seule candidate, sinon « à vérifier » sans fusion automatique. (2) Service, Site et Fonction proposent à la saisie les valeurs déjà utilisées dans les fiches (sans accent ni casse), pour éviter « RH » / « Ressources humaines ». Valeur nouvelle toujours permise. Décidé par l'utilisateur le 05/12/2026 (« année de naissance », « autosuggest »).
+**Critère déclencheur** : 7 (le compteur « collègues suivis » compte des fiches ; sa définition change) et 1 (ajout d'une donnée à la fiche).
+**Contradicteur** : Codex (bloc de Claude) — MD-LIB `agora.md` §12.
+**Ce que ça engage** : la clé d'identité (`cleCollegue`, `utils.js`) et le format des fiches ; une donnée personnelle de plus (RGPD : à inscrire au registre avant tout stockage serveur, jamais dans les exports sans décision).
+**Non vérifié par l'auteur** : (a) des fiches déjà créées sans année : elles restent valides, mais deux vraies personnes homonymes déjà fusionnées ne se séparent pas d'elles-mêmes ; (b) la fusion « année absente d'un côté » : règle proposée, non validée par l'utilisateur ; (c) les suggestions mélangent-elles des écritures proches (« RH », « R.H. ») : non, seule l'égalité sans accent ni casse est ramenée à une valeur, le reste reste à la main de l'utilisateur.
+**Si personne ne répond, je fais quoi ?** — je livre au bac à sable de NextStep (rien en production) et je laisse la fusion à l'utilisateur après son test.
+**Où regarder** : `utils.js` (`cleCollegue`, `rapprocherCollegues`, `suiviMajFiche`), `shared.js` (`SuiviCollegues`, `VueCollegues`).
+
+## AG-076 — Suivi des collègues : écriture au serveur (API + MySQL) — ouvert le 05/12/2026
+**Auteur** : Claude, session de la branche `ccr-2eb26db7` — lu sur NEWGEN `main` `a7c24d9`
+**Proposition** : remplacer le stockage navigateur (`localStorage`, clé `suivi_collegues_proto_v1`) par deux tables de la base partagée (`collegues`, `collegues_passages`), des actions d'API dédiées (jamais mêlées à `saveEntry`, comme `lienAtelier`, AG-065), écritures rejouables (id côté client, remplacement de la ligne), Corbeille et purge à définir. Décision de l'utilisateur du 05/12/2026 : « go pour l'écriture dans le serveur ».
+**Critère déclencheur** : 1 (schéma de données), 6 (données personnelles d'agents, perte ou fuite), 7 (les chiffres de AG-074 passeraient du navigateur au serveur).
+**Contradicteur** : Codex (bloc de Claude) — MD-LIB `agora.md` §12, règle 33 avant tout chiffre diffusé.
+**Questions ouvertes (à trancher par l'utilisateur, aucune hypothèse prise)** : qui voit et modifie quelles fiches (chaque conseiller les siennes et l'Admin toutes, comme les ateliers ?) ; durée de conservation et purge ; validation du DPD et des Archives avant les données réelles ; reprise des fiches de test du bac à sable (aucune donnée réelle n'y est autorisée).
+**Ce que ça engage** : une migration de schéma (SQL portable MariaDB/MySQL), la Corbeille, les sauvegardes chiffrées, le registre RGPD (`ateliers-backups`), la parité NEWGEN/NextStep, la sécurité des accès (rôle lu côté serveur, règle 41).
+**Non vérifié par l'auteur** : tout le schéma est une première forme ; aucun essai serveur fait. Les fiches de test éventuelles du bac à sable ne sont pas migrées automatiquement.
+**Si personne ne répond, je fais quoi ?** — je n'écris aucune table en production : schéma et API restent au bac à sable (`deploy-sandbox.yml`), les données réelles attendent l'accord du DPD.
+**Où regarder** : `api/lib/schema.sql`, `api/lib/ecriture.php` (modèle `lienAtelier`), `utils.js` (`suivi*`), AG-070, AG-071, AG-074.
+
 ## Blocs tranchés — sortis de ce fichier
 
 Leur conclusion vit dans les `CHANTIERS.md` des deux dépôts ; le texte complet
