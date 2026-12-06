@@ -1790,6 +1790,15 @@ $r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sn_a']);
 verifier(($r['ok'] ?? false) && ($fiche_de($r, 'sn_a')['naissance'] ?? '') === '1975-03-05', 'Corbeille et restauration : date de naissance conservée');
 $jr = (string) $db->query("SELECT GROUP_CONCAT(ref) FROM journal WHERE action IN ('ecrireCollegues','restaurerCollegue')")->fetchColumn();
 verifier(!str_contains($jr, '1975') && !str_contains($jr, 'NAISSANCE'), 'journal : ni date de naissance ni nom');
+// Ancien client (sans clé « naissance ») : la date enregistrée est gardée ; l'envoyer vide l'efface (Codex, AG-077).
+$ecr([$fn('sn_z', 'DU TEST', 'Zoe', '1966-06-06')]);
+$ancien = ['op' => 'fiche', 'fiche' => ['id' => 'sn_z', 'nom' => 'DU TEST', 'prenom' => 'Zoe', 'annee' => '', 'fonction' => 'Fonction modifiée', 'service' => '', 'site' => '', 'cree' => date('Y-m-d')]];
+$r = $ecr([$ancien]);
+verifier(($fiche_de($r, 'sn_z')['naissance'] ?? '') === '1966-06-06' && ($fiche_de($r, 'sn_z')['fonction'] ?? '') === 'Fonction modifiée', 'ancien client sans clé naissance : date gardée');
+$r = $ecr([$fn('sn_z', 'DU TEST', 'Zoe', '')]);
+verifier(($fiche_de($r, 'sn_z')['naissance'] ?? 'x') === '', 'naissance envoyée vide : effacée explicitement');
+$r = $ecr([$fn('sn_oe', 'DU TEST', 'Cœur', '1980-01-01'), $fn('sn_oe2', 'DU TEST', 'Coeur', '1980-01-01')]);
+verifier(count($r['refus']) === 1, 'Œ et OE : même identité côté serveur');
 $db->exec("DELETE FROM collegues WHERE id LIKE 'sn\\_%'"); $db->exec('DELETE FROM collegues_corbeille');
 
 echo $echecs ? "\n$echecs échec(s)\n" : "\nTous les tests passent.\n";

@@ -137,6 +137,10 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
                 $nom = collegues_texte($f['nom'] ?? '', 100);
                 $annee = collegues_texte($f['annee'] ?? '', 4);
                 $naissance = collegues_texte($f['naissance'] ?? '', 10);
+                if (!array_key_exists('naissance', $f) && $id !== '') {   // ancien client qui ignore ce champ : la date déjà enregistrée est gardée (effacer = envoyer '')
+                    $ex = $db->prepare('SELECT naissance FROM collegues WHERE id = ?'); $ex->execute([$id]);
+                    $naissance = (string) ($ex->fetchColumn() ?: '');
+                }
                 if (!collegues_naissance_valide($naissance)) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Date de naissance invalide']; continue; }
                 if ($naissance !== '') $annee = substr($naissance, 0, 4);   // l'année se déduit de la date
                 if ($id === '' || $nom === '') { $refus[] = ['op' => $i, 'raison' => 'Nom obligatoire']; continue; }
