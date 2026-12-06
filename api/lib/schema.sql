@@ -296,6 +296,8 @@ CREATE TABLE IF NOT EXISTS collegues_passages (
   resolu      VARCHAR(20)  NOT NULL DEFAULT 'Sans objet',
   suite       VARCHAR(500) NOT NULL DEFAULT '',
   suite_close TINYINT(1)   NULL,
+  autre       VARCHAR(100) NOT NULL DEFAULT '',
+  commentaire VARCHAR(500) NOT NULL DEFAULT '',
   maj         DATETIME     NOT NULL,
   par         VARCHAR(100) NOT NULL DEFAULT '',
   PRIMARY KEY (id),

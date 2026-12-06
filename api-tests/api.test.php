@@ -1754,6 +1754,19 @@ appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$passage('sgr
 verifier((int) $db->query("SELECT COUNT(*) FROM journal WHERE action = 'ecrireCollegues'")->fetchColumn() === $avant + 1, 'rejeu identique de passage : aucune ligne de journal ajoutée (la fiche réécrite en compte une)');
 $db->exec("DELETE FROM collegues WHERE id IN ('sg_k','sg_autre')"); $db->exec("DELETE FROM collegues_passages WHERE fiche_id IN ('sg_k','sg_autre')");
 $db->exec('DELETE FROM collegues_corbeille');
+// Précision de « Autre » et commentaire (06/12/2026) : enregistrés, bornés, relus, conservés par la Corbeille et la restauration.
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sh_k', 'DU TEST', 'Commentaire', '1972'), $passage('shr_k', 'sh_k', ['atelierId' => '', 'outils' => ['Autre'], 'autre' => 'Imprimante', 'commentaire' => str_repeat('é', 600)])])]);
+$lire_p = fn() => array_values(array_filter(appel(['action' => 'getCollegues'], $U)['rattachements'], fn($x) => $x['id'] === 'shr_k'))[0] ?? null;
+$p = $lire_p();
+verifier($p !== null && $p['autre'] === 'Imprimante' && mb_strlen($p['commentaire']) === 500, 'passage : précision « Autre » et commentaire enregistrés, commentaire borné à 500');
+$del('sh_k');
+$r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sh_k']);
+$p = $lire_p();
+verifier(($r['ok'] ?? false) && $p !== null && $p['autre'] === 'Imprimante' && mb_strlen($p['commentaire']) === 500, 'Corbeille et restauration : précision et commentaire conservés');
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$passage('shr_k', 'sh_k', ['atelierId' => '', 'outils' => ['Autre'], 'autre' => 'Scanner', 'commentaire' => ''])])]);
+$p = $lire_p();
+verifier($p['autre'] === 'Scanner' && $p['commentaire'] === '', 'modification de la précision et du commentaire prise en compte (pas pris pour un rejeu identique)');
+$db->exec("DELETE FROM collegues_passages WHERE fiche_id = 'sh_k'"); $db->exec("DELETE FROM collegues WHERE id = 'sh_k'");
 
 echo $echecs ? "\n$echecs échec(s)\n" : "\nTous les tests passent.\n";
 exit($echecs ? 1 : 0);

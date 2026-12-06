@@ -6,7 +6,7 @@
 //   getCollegues    → { fiches, rattachements } au format du client (mêmes clés que le prototype) ;
 //   ecrireCollegues → une liste d'opérations idempotentes (id fourni par le client, comme saveEntry) :
 //       { op:'fiche', fiche:{id,nom,prenom,annee,fonction,service,site,cree} }          création ou remplacement
-//       { op:'rattachement', r:{id,ficheId,atelierId,date,outils,nature,minutes,resolu,suite,suiteClose} }
+//       { op:'rattachement', r:{id,ficheId,atelierId,date,outils,nature,minutes,resolu,suite,suiteClose,autre,commentaire} }
 //       { op:'supprimerFiche', id }   (avec ses passages)      { op:'retirer', id }   (un passage)
 //   La réponse renvoie l'état complet après écriture : le client le prend comme référence. Refus par opération
 //   (`refus`), jamais d'effet partiel silencieux : une opération refusée n'empêche pas les autres.
@@ -27,6 +27,13 @@ function collegues_schema(PDO $db): void
     if ($ok) return;
     foreach (import_requetes_schema() as $sql) {
         if (str_contains($sql, 'EXISTS collegues')) $db->exec($sql);
+    }
+    // Colonnes ajoutées le 06/12/2026 (précision de « Autre », commentaire) : test d'existence par SHOW COLUMNS (SQL portable MariaDB/MySQL).
+    foreach (['autre' => 'VARCHAR(100) NOT NULL DEFAULT \'\'', 'commentaire' => 'VARCHAR(500) NOT NULL DEFAULT \'\''] as $col => $def) {
+        try {
+            if (!$db->query("SHOW COLUMNS FROM collegues_passages LIKE '$col'")->fetch()) $db->exec("ALTER TABLE collegues_passages ADD COLUMN $col $def");
+        } catch (Throwable) {   // deux requêtes simultanées : la seconde trouve la colonne déjà ajoutée
+        }
     }
     $ok = true;
 }
@@ -61,10 +68,10 @@ function collegues_lire(PDO $db): array
             'service' => $f['service'], 'site' => $f['site'], 'cree' => $f['cree']];
     }
     $r = [];
-    foreach ($db->query('SELECT id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close FROM collegues_passages ORDER BY date, id') as $p) {
+    foreach ($db->query('SELECT id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, autre, commentaire FROM collegues_passages ORDER BY date, id') as $p) {
         $o = ['id' => $p['id'], 'ficheId' => $p['fiche_id'], 'atelierId' => $p['atelier_id'], 'date' => $p['date'],
             'outils' => json_decode((string) $p['outils'], true) ?: [], 'nature' => $p['nature'], 'minutes' => (int) $p['minutes'],
-            'resolu' => $p['resolu'], 'suite' => $p['suite']];
+            'resolu' => $p['resolu'], 'suite' => $p['suite'], 'autre' => $p['autre'], 'commentaire' => $p['commentaire']];
         if ($p['suite_close'] !== null) $o['suiteClose'] = (int) $p['suite_close'] === 1;
         $r[] = $o;
     }
@@ -141,6 +148,8 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
                 $minutes = (int) ($r['minutes'] ?? 0);
                 if ($minutes < 0 || $minutes > 1440) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Minutes invalides']; continue; }
                 $outils = array_values(array_unique(array_filter(is_array($r['outils'] ?? null) ? $r['outils'] : [], fn($o) => in_array($o, COLLEGUES_OUTILS, true))));
+                $autre = collegues_texte($r['autre'] ?? '', 100);
+                $commentaire = collegues_texte($r['commentaire'] ?? '', 500);
                 $date = (string) ($r['date'] ?? '');
                 if ($date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) $date = '';
                 $close = array_key_exists('suiteClose', $r) && $r['suiteClose'] !== null ? ($r['suiteClose'] ? 1 : 0) : null;
@@ -153,18 +162,19 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
                     if ((int) $s->fetchColumn()) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Déjà rattaché à cet atelier']; continue; }
                 }
                 // Rejeu identique : aucun effet (ni `maj`, qui prolongerait la conservation d'un passage sans date, ni compte).
-                $s = $db->prepare('SELECT fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close FROM collegues_passages WHERE id = ?'); $s->execute([$id]);
+                $s = $db->prepare('SELECT fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, autre, commentaire FROM collegues_passages WHERE id = ?'); $s->execute([$id]);
                 $avant = $s->fetch(PDO::FETCH_ASSOC);
                 if ($avant && $avant['fiche_id'] === $fid && $avant['atelier_id'] === $atelier && $avant['date'] === $date
                     && $avant['outils'] === json_encode($outils, JSON_UNESCAPED_UNICODE) && $avant['nature'] === $nature && (int) $avant['minutes'] === $minutes
                     && $avant['resolu'] === $resolu && $avant['suite'] === collegues_texte($r['suite'] ?? '', 500)
+                    && $avant['autre'] === $autre && $avant['commentaire'] === $commentaire
                     && ($avant['suite_close'] === null ? null : (int) $avant['suite_close']) === $close) continue;
-                $db->prepare('INSERT INTO collegues_passages (id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, maj, par) '
-                    . 'VALUES (?,?,?,?,?,?,?,?,?,?,NOW(),?) ON DUPLICATE KEY UPDATE fiche_id = VALUES(fiche_id), atelier_id = VALUES(atelier_id), date = VALUES(date), '
+                $db->prepare('INSERT INTO collegues_passages (id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, autre, commentaire, maj, par) '
+                    . 'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NOW(),?) ON DUPLICATE KEY UPDATE fiche_id = VALUES(fiche_id), atelier_id = VALUES(atelier_id), date = VALUES(date), '
                     . 'outils = VALUES(outils), nature = VALUES(nature), minutes = VALUES(minutes), resolu = VALUES(resolu), suite = VALUES(suite), '
-                    . 'suite_close = VALUES(suite_close), maj = NOW(), par = VALUES(par)')
+                    . 'suite_close = VALUES(suite_close), autre = VALUES(autre), commentaire = VALUES(commentaire), maj = NOW(), par = VALUES(par)')
                    ->execute([$id, $fid, $atelier, $date, json_encode($outils, JSON_UNESCAPED_UNICODE), $nature, $minutes, $resolu,
-                       collegues_texte($r['suite'] ?? '', 500), $close, $acteur]);
+                       collegues_texte($r['suite'] ?? '', 500), $close, $autre, $commentaire, $acteur]);
                 $n['passages']++;
             } elseif ($type === 'supprimerFiche') {
                 $id = collegues_texte($op['id'] ?? '', 64);
@@ -172,7 +182,7 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
                 $s = $db->prepare('SELECT id, nom, prenom, annee, fonction, service, site, cree FROM collegues WHERE id = ? FOR UPDATE'); $s->execute([$id]);
                 $fiche = $s->fetch(PDO::FETCH_ASSOC);
                 if ($fiche) {
-                    $s = $db->prepare('SELECT id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, maj FROM collegues_passages WHERE fiche_id = ?'); $s->execute([$id]);
+                    $s = $db->prepare('SELECT id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, autre, commentaire, maj FROM collegues_passages WHERE fiche_id = ?'); $s->execute([$id]);
                     $db->prepare('REPLACE INTO collegues_corbeille (id, donnees, supprime_le, supprime_par) VALUES (?, ?, NOW(), ?)')
                        ->execute([$id, json_encode(['fiche' => $fiche, 'passages' => $s->fetchAll(PDO::FETCH_ASSOC)], JSON_UNESCAPED_UNICODE), $acteur]);
                 }
@@ -238,10 +248,10 @@ function action_restaurer_collegue(PDO $db, array $p, string $acteur): array
                 $dejaPasse = $db->prepare('SELECT COUNT(*) FROM collegues_passages WHERE fiche_id = ? AND atelier_id = ?'); $dejaPasse->execute([$id, $a]);
                 if (!(int) $s->fetchColumn() || (int) $dejaPasse->fetchColumn()) { $perdus++; continue; }
             }
-            $ins = $db->prepare('INSERT INTO collegues_passages (id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, maj, par) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) '
+            $ins = $db->prepare('INSERT INTO collegues_passages (id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, autre, commentaire, maj, par) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) '
                 . 'ON DUPLICATE KEY UPDATE id = id');
             $ins->execute([$r['id'], $id, $a, $r['date'], $r['outils'], $r['nature'], (int) $r['minutes'], $r['resolu'], $r['suite'], $r['suite_close'] === null ? null : (int) $r['suite_close'],
-                $maj !== '' ? $maj : date('Y-m-d H:i:s'), $acteur]);
+                (string) ($r['autre'] ?? ''), (string) ($r['commentaire'] ?? ''), $maj !== '' ? $maj : date('Y-m-d H:i:s'), $acteur]);
             if ($ins->rowCount() === 1) $rendus++; else $perdus++;   // identifiant déjà pris : rien d'inséré, donc perdu et non rendu
         }
         $db->prepare('DELETE FROM collegues_corbeille WHERE id = ?')->execute([$id]);
