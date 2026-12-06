@@ -591,6 +591,18 @@ Le plein écran, la présentation sur grand écran et les volumes réels restent
 - **Homonymes au collage.** Dans le rejeu fictif, deux lignes de même nom et prénom avec les années 1975 et 1980 deviennent « nouveau » puis « doublon ». Même une ligne fictive portant 1980 donnée directement au rapprochement retrouve la seule fiche de 1975. Avec deux fiches, le renvoi vers la page Collègues ne permet que de modifier ou retirer un passage existant. Proposer le choix de la fiche ou la création d’un homonyme depuis l’aperçu du collage, et départager avec l’année lorsqu’elle est connue des deux côtés. Soumettre à l’utilisateur la règle quand une année manque. `utils.js:448–491,495–505`, `shared.js:2746–2757,2791–2798,2892–2902`.
 - **Graphie suggérée.** « Pôle A/B » devient « Pôle A B » dans le rejeu fictif. Les deux valeurs sont rapprochées par une clé qui efface aussi les signes. Limiter l’équivalence d’enregistrement à la casse et aux accents et conserver la saisie libre. Le CSV fictif exclut l’année. `utils.js:445–446,508–523,611–620`, `shared.js:2756,2852`. Contrôles sur code et fonctions avec données fictives.
 
+## AG-077 — Suivi des collègues : date de naissance, téléphone, mail, adresse — ouvert le 06/12/2026
+
+**Auteur** : Claude, session de la branche `ccr-2eb26db7` — lu sur NEWGEN `main` `6eb13f0`
+**Proposition** : (1) remplacer l'année de naissance par la **date de naissance complète** (stockée `AAAA-MM-JJ`, saisie JJ/MM/AAAA) ; elle sert au contrôle des doublons : deux fiches de mêmes nom et prénom ne coexistent que si leurs dates (ou, à défaut, leurs années) sont connues et différentes ; (2) ajouter **téléphone**, **mail** et **adresse** (facultatifs, bornés 20/120/200 caractères, mail au format contrôlé) pour **ouvrir une fiche dans GDIN** (l'appli métier de l'utilisateur). Les fiches existantes gardent leur année ; l'export CSV du bilan **n'emporte pas** ces nouveaux champs.
+**Critère déclencheur** : 1 (schéma : colonnes ajoutées à chaud, défaisables), 6 (données personnelles d'agents, dont date de naissance complète et adresse), 7 (la règle d'identité définit « collègues accompagnés » : un changement de règle déplace les chiffres).
+**Contradicteur** : Codex (bloc de Claude) — sécurité, données personnelles, chiffres.
+**Décision de l'utilisateur, 06/12/2026** : demande expresse (date de naissance pour les doublons ; téléphone, mail, adresse pour GDIN). **Non tranché** : base légale et durée pour ces champs (12 mois suffisent-ils pour alimenter GDIN ?), avis du DPD, sort de la donnée une fois la fiche créée dans GDIN (la garder ici ou l'effacer).
+**Ce que ça engage** : changement de finalité de T8 (de « bilan » à « alimentation de GDIN »), registre RGPD, minimisation, Corbeille et sauvegardes qui garderont ces champs, parité NEWGEN/NextStep, règle d'identité identique en PHP et JS (`suiviMemeIdentite`, `collegues_meme_identite`).
+**À vérifier, fichier:ligne ou rejeu** : règle d'identité mixte (date contre année seule, date contre rien) ; aucune de ces valeurs dans le journal ni dans le CSV ; la Corbeille n'affiche pas l'adresse ; format du mail refusé côté serveur ; ce qui reste dans la copie locale et la file de l'appareil.
+**Non vérifié par l'auteur** : le besoin réel de GDIN (quels champs, quel format d'échange) ; l'avis du DPD.
+**Si personne ne répond, je fais quoi ?** — je livre les champs facultatifs, hors CSV, en le disant, et je note l'écart au registre (finalité et conservation à valider).
+
 ## Blocs tranchés — sortis de ce fichier
 
 Leur conclusion vit dans les `CHANTIERS.md` des deux dépôts ; le texte complet
