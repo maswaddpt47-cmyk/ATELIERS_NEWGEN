@@ -16,7 +16,7 @@ d'export, avis du DPD abandonné (registre dit « sans avis du DPO »), AG-076 t
 avec passage actif et date vide d'un passage laissés).
 **Restent** : démo de l'utilisateur mardi 08/12 ; **Nouveautés** à annoncer seulement après la démo, texte approuvé par l'utilisateur ;
 audit règle 33 avant tout chiffre du suivi dans le bilan mensuel ; écarts 16 et 17 du registre (mention d'information des collègues,
-suppression définitive immédiate) ; homonymes sans année dans un collage : **décidé le 06/12 par l'utilisateur** — signaler et demander confirmation, jamais de rattachement automatique (codé le 06/12 : statut `a_confirmer`, décoché par défaut ; seulement si la fiche trouvée porte une date ou une année, sinon aucun homonyme possible selon la règle d identité) ;
+suppression définitive immédiate) ; homonymes sans année dans un collage : **décidé le 06/12 par l'utilisateur** — signaler et demander confirmation, jamais de rattachement automatique (**en production le 06/12** (NEWGEN `4e803bb`, NextStep `8fb14ac`, pages ✅) : statut `a_confirmer`, décoché par défaut ; seulement si la fiche trouvée porte une date ou une année, sinon aucun homonyme possible selon la règle d identité) ;
 V0.9 corrigée sur place tant qu'elle n'est pas remise (si remise : V0.10 et archiver V0.9). Contacts : ne suivent pas le conseiller d'un
 appareil à l'autre (limite connue). Pièges : ne jamais `git add -A` dans `/tmp/wt-ng2` (`node_modules` en lien symbolique) ;
 `pkill -f e2e/server.js` dans une commande qui contient ce texte se tue elle-même (écrire `[e]2e/server.js`) ; un test Playwright qui
@@ -24,7 +24,7 @@ clique juste après le menu Collègues doit d'abord écarter la souris (la barre
 longs peut déclencher ce piège sur un test jusque-là vert.
 
 **Reste à surveiller (ménage du 06/12/2026 ; le détail des anciens états est dans `git log -p CHANTIERS.md`).**
-- **AG-062** : table `durees_vides_20261116` à supprimer après le 16/12/2026 si rien n'est annulé (mode `annuler` ; contrôler avant, une durée ressaisie à 90 serait remise à vide).
+- **AG-062** : table `durees_vides_20261116` supprimée le 06/12/2026 (mode `supprimer`, 379 ateliers, 0 durée vide) ; annulation impossible désormais.
 - **Bandeau « nouvelle version »** (`version.json` lu hors cache par `shared.js`) : jamais vu en vrai ; à constater sur un téléphone (page ouverte avant un déploiement). Non annoncé (décision du 16/11).
 - **Cloche « nouveaux ateliers »** : chacun les siens, l'Admin tous (30/11, NEWGEN `1cfae63`, NextStep `8a8e1fd`) ; à constater au prochain atelier ajouté par une collègue. Diagnostic temporaire de la cloche dans l'Admin (25/11, numéros seulement) : à retirer après lecture par l'utilisateur.
 - **Bilan mensuel** : audit Codex de la règle 33 (consigne `ateliers-backups/documents/sources/consigne-audit-codex-bilan.md`) ; envoi automatique le 5 à 08:00 (tâche Alwaysdata), mail de test et recomptage indépendant le 4 à 09:17. Défauts 3 et 4 de Codex (15/11) : rubriques sans état commun, deux lancements simultanés enverraient deux fois (risque faible).
