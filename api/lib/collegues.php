@@ -75,6 +75,12 @@ function collegues_naissance_valide(string $n): bool
     return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) && (int) $m[1] >= 1940 && $n <= date('Y-m-d');
 }
 
+// Date civile AAAA-MM-JJ réelle (le 31 février n'existe pas). Une seule règle pour passage, création de fiche et restauration.
+function collegues_date_reelle(string $d): bool
+{
+    return (bool) preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+}
+
 function collegues_lire(PDO $db): array
 {
     $fiches = [];
@@ -155,7 +161,7 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
                     . 'ON DUPLICATE KEY UPDATE nom = VALUES(nom), prenom = VALUES(prenom), annee = VALUES(annee), naissance = VALUES(naissance), fonction = VALUES(fonction), '
                     . 'service = VALUES(service), site = VALUES(site), maj = NOW(), par = VALUES(par)')
                    ->execute([$id, $nom, $cible['prenom'], $annee, $naissance, collegues_texte($f['fonction'] ?? '', 120), collegues_texte($f['service'] ?? '', 120),
-                       collegues_texte($f['site'] ?? '', 120), preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($f['cree'] ?? '')) ? $f['cree'] : date('Y-m-d'), $acteur]);
+                       collegues_texte($f['site'] ?? '', 120), collegues_date_reelle((string) ($f['cree'] ?? '')) ? $f['cree'] : date('Y-m-d'), $acteur]);
                 $n['fiches']++;
             } elseif ($type === 'rattachement') {
                 $r = is_array($op['r'] ?? null) ? $op['r'] : [];
@@ -175,7 +181,7 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
                 $date = (string) ($r['date'] ?? '');
                 if ($date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) $date = '';
                 // Date impossible (31 février) : refusée, jamais comptée dans l'année sans l'être dans le mois (Codex, 06/12/2026).
-                if ($date !== '' && !checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4))) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Date du passage invalide']; continue; }
+                if ($date !== '' && !collegues_date_reelle($date)) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Date du passage invalide']; continue; }
                 $close = array_key_exists('suiteClose', $r) && $r['suiteClose'] !== null ? ($r['suiteClose'] ? 1 : 0) : null;
                 $atelier = collegues_texte($r['atelierId'] ?? '', 100);
                 if ($atelier !== '') {
@@ -259,7 +265,7 @@ function action_restaurer_collegue(PDO $db, array $p, string $acteur): array
         }
         if ($err !== null) { $db->rollBack(); collegues_verrou($db, false); return ['ok' => false, 'error' => $err]; }
         $db->prepare('INSERT INTO collegues (id, nom, prenom, annee, naissance, fonction, service, site, cree, maj, par) VALUES (?,?,?,?,?,?,?,?,?,NOW(),?)')
-           ->execute([$id, $f['nom'], $f['prenom'], $f['annee'], (string) ($f['naissance'] ?? ''), $f['fonction'], $f['service'], $f['site'], $f['cree'], $acteur]);
+           ->execute([$id, $f['nom'], $f['prenom'], $f['annee'], (string) ($f['naissance'] ?? ''), $f['fonction'], $f['service'], $f['site'], collegues_date_reelle((string) ($f['cree'] ?? '')) ? $f['cree'] : date('Y-m-d'), $acteur]);
         $perdus = 0; $rendus = 0;
         $limite = date('Y-m-d', strtotime('-' . COLLEGUES_MOIS . ' months'));
         foreach ($d['passages'] ?? [] as $r) {
@@ -270,7 +276,7 @@ function action_restaurer_collegue(PDO $db, array $p, string $acteur): array
             $dateEff = (string) $r['date'];
             if ($a !== '') { $sd = $db->prepare("SELECT DATE_FORMAT(date, '%Y-%m-%d') FROM ateliers WHERE id = ?"); $sd->execute([$a]); $da = $sd->fetchColumn(); if ($da) $dateEff = (string) $da; }
             // Date impossible (31 février d'une ancienne Corbeille) : jamais réinsérée, comptée comme perdue (Codex, 06/12/2026).
-            if ($dateEff !== '' && !(preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $dateEff, $dm) && checkdate((int) $dm[2], (int) $dm[3], (int) $dm[1]))) { $perdus++; continue; }
+            if ($dateEff !== '' && !collegues_date_reelle($dateEff)) { $perdus++; continue; }
             if (($dateEff !== '' && $dateEff < $limite) || ($dateEff === '' && $maj !== '' && $maj < $limite . ' 00:00:00')) { $perdus++; continue; }
             if ($a !== '') {
                 $s = $db->prepare('SELECT COUNT(*) FROM ateliers WHERE id = ?'); $s->execute([$a]);

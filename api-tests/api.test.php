@@ -1767,6 +1767,16 @@ unset($pp);
 $db->prepare("UPDATE collegues_corbeille SET donnees = ? WHERE id = 'sg_k'")->execute([json_encode($d)]);
 $r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sg_k']);
 verifier(($r['ok'] ?? false) && $r['passagesPerdus'] === 1 && in_array('sgr_ok', array_column($r['rattachements'], 'id'), true) && !in_array('sgr_fev2', array_column($r['rattachements'], 'id'), true), 'restaurer : un passage au 31 février d\'une ancienne Corbeille n\'est pas réinséré, compté perdu');
+// Création de fiche : une date « cree » impossible est remplacée par aujourd'hui, à l'écriture comme à la restauration.
+$f31 = $fiche('sg_cree', 'DU TEST', 'Cree', '1972'); $f31['fiche']['cree'] = '2026-02-31';
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$f31])]);
+verifier($db->query("SELECT cree FROM collegues WHERE id = 'sg_cree'")->fetchColumn() === date('Y-m-d'), 'fiche : une date de création impossible (31 février) devient la date du jour');
+$del('sg_cree');
+$d = json_decode((string) $db->query("SELECT donnees FROM collegues_corbeille WHERE id = 'sg_cree'")->fetchColumn(), true);
+$d['fiche']['cree'] = '2026-02-31';
+$db->prepare("UPDATE collegues_corbeille SET donnees = ? WHERE id = 'sg_cree'")->execute([json_encode($d)]);
+appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sg_cree']);
+verifier($db->query("SELECT cree FROM collegues WHERE id = 'sg_cree'")->fetchColumn() === date('Y-m-d'), 'restaurer : une date de création impossible devient la date du jour');
 $avant = (int) $db->query("SELECT COUNT(*) FROM journal WHERE action = 'ecrireCollegues'")->fetchColumn();
 $op = [$fiche('sg_autre', 'DU TEST', 'Autre', '1980'), $passage('sgr_pris', 'sg_autre', ['atelierId' => ''])];
 appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode($op)]);
