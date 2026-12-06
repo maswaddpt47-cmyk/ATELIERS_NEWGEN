@@ -1684,6 +1684,16 @@ $db->exec("INSERT INTO collegues_passages (id, fiche_id, date, nature, resolu, m
 collegues_purger($db, 12);
 $restent = $db->query("SELECT id FROM collegues ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
 verifier($restent === ['sf_a', 'sf_c', 'sf_neuve'] && (int) $db->query("SELECT COUNT(*) FROM collegues_passages WHERE id = 'sr_vieux'")->fetchColumn() === 0 && (int) $db->query("SELECT COUNT(*) FROM collegues_passages WHERE id = 'sr_recent'")->fetchColumn() === 1, '[RGPD] purge à 12 mois : passage ancien et fiche vieille sans passage supprimés, récents gardés');
+// Purge : la date qui compte est celle de l'atelier d'aujourd'hui, pas la copie du passage (Codex, 06/12/2026).
+$db->exec("INSERT IGNORE INTO ateliers (id, date, statut) VALUES ('at_depl', '" . date('Y-m-d') . "', 'Planifié'), ('at_vieux', '" . date('Y-m-d', strtotime('-13 months')) . "', 'Planifié')");
+$db->exec("INSERT INTO collegues_passages (id, fiche_id, atelier_id, date, nature, resolu, maj) VALUES ('sr_depl', 'sf_a', 'at_depl', '" . date('Y-m-d', strtotime('-13 months')) . "', 'Autre', 'Non', NOW()), ('sr_oldat', 'sf_a', 'at_vieux', '" . date('Y-m-d') . "', 'Autre', 'Non', NOW())");
+collegues_purger($db, 12);
+verifier((int) $db->query("SELECT COUNT(*) FROM collegues_passages WHERE id = 'sr_depl'")->fetchColumn() === 1 && (int) $db->query("SELECT COUNT(*) FROM collegues_passages WHERE id = 'sr_oldat'")->fetchColumn() === 0, '[RGPD] purge : atelier déplacé à aujourd\'hui = passage gardé malgré sa copie ancienne ; atelier ancien = passage purgé');
+$db->exec("DELETE FROM collegues_passages WHERE id IN ('sr_depl', 'sr_oldat')");
+$db->exec("DELETE FROM ateliers WHERE id IN ('at_depl', 'at_vieux')");
+$r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$passage('sr_fev', 'sf_a', ['atelierId' => '', 'date' => '2026-02-31']), $passage('sr_fev_ok', 'sf_a', ['atelierId' => '', 'date' => '2026-02-28'])])]);
+verifier(count($r['refus']) === 1 && str_contains($r['refus'][0]['raison'], 'Date du passage invalide') && !in_array('sr_fev', array_column($r['rattachements'], 'id'), true) && in_array('sr_fev_ok', array_column($r['rattachements'], 'id'), true), 'passage : le 31 février est refusé, le 28 février accepté');
+$db->exec("DELETE FROM collegues_passages WHERE id = 'sr_fev_ok'");
 $r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([['op' => 'retirer', 'id' => 'sr_recent'], ['op' => 'supprimerFiche', 'id' => 'sf_neuve']])]);
 verifier(count($r['fiches']) === 2 && count($r['rattachements']) === 1, 'retirer un passage, supprimer une fiche (avec ses passages)');
 

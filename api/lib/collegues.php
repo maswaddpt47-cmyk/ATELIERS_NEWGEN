@@ -174,6 +174,8 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
                 $commentaire = collegues_texte($r['commentaire'] ?? '', 500);
                 $date = (string) ($r['date'] ?? '');
                 if ($date !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) $date = '';
+                // Date impossible (31 février) : refusée, jamais comptée dans l'année sans l'être dans le mois (Codex, 06/12/2026).
+                if ($date !== '' && !checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4))) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Date du passage invalide']; continue; }
                 $close = array_key_exists('suiteClose', $r) && $r['suiteClose'] !== null ? ($r['suiteClose'] ? 1 : 0) : null;
                 $atelier = collegues_texte($r['atelierId'] ?? '', 100);
                 if ($atelier !== '') {
@@ -264,7 +266,10 @@ function action_restaurer_collegue(PDO $db, array $p, string $acteur): array
             $a = (string) $r['atelier_id'];
             $maj = (string) ($r['maj'] ?? '');
             // Un passage déjà au-delà de la conservation n'est pas ressuscité par la restauration (compté comme perdu).
-            if (($r['date'] !== '' && $r['date'] < $limite) || ($r['date'] === '' && $maj !== '' && $maj < $limite . ' 00:00:00')) { $perdus++; continue; }
+            // La date qui compte est celle de l'atelier tel qu'il est aujourd'hui (comme dans les statistiques), pas la copie du passage.
+            $dateEff = (string) $r['date'];
+            if ($a !== '') { $sd = $db->prepare("SELECT DATE_FORMAT(date, '%Y-%m-%d') FROM ateliers WHERE id = ?"); $sd->execute([$a]); $da = $sd->fetchColumn(); if ($da) $dateEff = (string) $da; }
+            if (($dateEff !== '' && $dateEff < $limite) || ($dateEff === '' && $maj !== '' && $maj < $limite . ' 00:00:00')) { $perdus++; continue; }
             if ($a !== '') {
                 $s = $db->prepare('SELECT COUNT(*) FROM ateliers WHERE id = ?'); $s->execute([$a]);
                 $dejaPasse = $db->prepare('SELECT COUNT(*) FROM collegues_passages WHERE fiche_id = ? AND atelier_id = ?'); $dejaPasse->execute([$id, $a]);
@@ -292,7 +297,10 @@ function collegues_purger(PDO $db, int $mois = COLLEGUES_MOIS): void
     try {
         collegues_schema($db);
         $limite = date('Y-m-d', strtotime("-$mois months"));
-        $db->prepare("DELETE FROM collegues_passages WHERE (date <> '' AND date < ?) OR (date = '' AND maj < ?)")->execute([$limite, $limite . ' 00:00:00']);
+        // Date effective = celle de l'atelier tel qu'il est aujourd'hui (un atelier déplacé ne se purge pas sur la copie périmée du passage) ;
+        // à défaut (atelier absent), la copie du passage ; sans aucune date, la dernière modification.
+        $eff = "COALESCE(DATE_FORMAT(a.date, '%Y-%m-%d'), NULLIF(p.date, ''))";
+        $db->prepare("DELETE p FROM collegues_passages p LEFT JOIN ateliers a ON a.id = p.atelier_id WHERE ($eff IS NOT NULL AND $eff < ?) OR ($eff IS NULL AND p.maj < ?)")->execute([$limite, $limite . ' 00:00:00']);
         $db->exec('DELETE FROM collegues_corbeille WHERE supprime_le < NOW() - INTERVAL ' . COLLEGUES_CORBEILLE_JOURS . ' DAY');
         $db->prepare("DELETE FROM collegues WHERE cree < ? AND NOT EXISTS (SELECT 1 FROM collegues_passages p WHERE p.fiche_id = collegues.id)")->execute([$limite]);
     } catch (Throwable) {
