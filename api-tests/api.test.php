@@ -1757,6 +1757,16 @@ appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sg_au
 $r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sg_k']);
 verifier(($r['ok'] ?? false) && $r['passagesPerdus'] === 2 && !in_array('sgr_vieux', array_column($r['rattachements'], 'id'), true)
     && ($r['rattachements'][array_search('sgr_pris', array_column($r['rattachements'], 'id'), true)]['ficheId'] ?? '') === 'sg_autre', 'restaurer : passage de plus de 12 mois non ressuscité, identifiant déjà pris compté perdu');
+// Corbeille d'avant le correctif : un passage au 31 février n'est pas réinséré, il est compté perdu (Codex, 06/12/2026).
+$db->exec("DELETE FROM collegues_passages WHERE fiche_id = 'sg_k'");
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$passage('sgr_ok', 'sg_k', ['atelierId' => '', 'date' => date('Y-m-d')]), $passage('sgr_fev2', 'sg_k', ['atelierId' => '', 'date' => date('Y-m-d')])])]);
+$del('sg_k');
+$d = json_decode((string) $db->query("SELECT donnees FROM collegues_corbeille WHERE id = 'sg_k'")->fetchColumn(), true);
+foreach ($d['passages'] as &$pp) if ($pp['id'] === 'sgr_fev2') $pp['date'] = '2026-02-31';
+unset($pp);
+$db->prepare("UPDATE collegues_corbeille SET donnees = ? WHERE id = 'sg_k'")->execute([json_encode($d)]);
+$r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sg_k']);
+verifier(($r['ok'] ?? false) && $r['passagesPerdus'] === 1 && in_array('sgr_ok', array_column($r['rattachements'], 'id'), true) && !in_array('sgr_fev2', array_column($r['rattachements'], 'id'), true), 'restaurer : un passage au 31 février d\'une ancienne Corbeille n\'est pas réinséré, compté perdu');
 $avant = (int) $db->query("SELECT COUNT(*) FROM journal WHERE action = 'ecrireCollegues'")->fetchColumn();
 $op = [$fiche('sg_autre', 'DU TEST', 'Autre', '1980'), $passage('sgr_pris', 'sg_autre', ['atelierId' => ''])];
 appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode($op)]);

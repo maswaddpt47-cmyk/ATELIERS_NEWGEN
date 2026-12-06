@@ -269,6 +269,8 @@ function action_restaurer_collegue(PDO $db, array $p, string $acteur): array
             // La date qui compte est celle de l'atelier tel qu'il est aujourd'hui (comme dans les statistiques), pas la copie du passage.
             $dateEff = (string) $r['date'];
             if ($a !== '') { $sd = $db->prepare("SELECT DATE_FORMAT(date, '%Y-%m-%d') FROM ateliers WHERE id = ?"); $sd->execute([$a]); $da = $sd->fetchColumn(); if ($da) $dateEff = (string) $da; }
+            // Date impossible (31 février d'une ancienne Corbeille) : jamais réinsérée, comptée comme perdue (Codex, 06/12/2026).
+            if ($dateEff !== '' && !(preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $dateEff, $dm) && checkdate((int) $dm[2], (int) $dm[3], (int) $dm[1]))) { $perdus++; continue; }
             if (($dateEff !== '' && $dateEff < $limite) || ($dateEff === '' && $maj !== '' && $maj < $limite . ' 00:00:00')) { $perdus++; continue; }
             if ($a !== '') {
                 $s = $db->prepare('SELECT COUNT(*) FROM ateliers WHERE id = ?'); $s->execute([$a]);
