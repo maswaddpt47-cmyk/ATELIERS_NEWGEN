@@ -1768,5 +1768,29 @@ $p = $lire_p();
 verifier($p['autre'] === 'Scanner' && $p['commentaire'] === '', 'modification de la précision et du commentaire prise en compte (pas pris pour un rejeu identique)');
 $db->exec("DELETE FROM collegues_passages WHERE fiche_id = 'sh_k'"); $db->exec("DELETE FROM collegues WHERE id = 'sh_k'");
 
+// Date de naissance (AG-077, 06/12/2026) : l'année s'en déduit ; deux homonymes ne coexistent que si les dates (ou les années) diffèrent.
+$fn = fn(string $id, string $nom, string $prenom, string $naissance, string $annee = '') => ['op' => 'fiche', 'fiche' => ['id' => $id, 'nom' => $nom, 'prenom' => $prenom, 'annee' => $annee, 'naissance' => $naissance, 'fonction' => '', 'service' => '', 'site' => '', 'cree' => date('Y-m-d')]];
+$ecr = fn(array $ops) => appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode($ops)]);
+$fiche_de = fn(array $r, string $id) => array_values(array_filter($r['fiches'], fn($x) => $x['id'] === $id))[0] ?? null;
+$r = $ecr([$fn('sn_a', 'DU TEST', 'Naissance', '1975-03-05')]);
+$f = $fiche_de($r, 'sn_a');
+verifier($f !== null && $f['naissance'] === '1975-03-05' && $f['annee'] === '1975', 'date de naissance enregistrée, année déduite');
+$r = $ecr([$fn('sn_inv', 'DU TEST', 'Inventee', '1975-02-30'), $fn('sn_fut', 'DU TEST', 'Futur', date('Y-m-d', strtotime('+1 day')))]);
+verifier(count($r['refus']) === 2 && $fiche_de($r, 'sn_inv') === null && $fiche_de($r, 'sn_fut') === null, 'date impossible ou future : refusée');
+$r = $ecr([$fn('sn_b', 'du test', 'NAISSANCE', '1975-03-06')]);
+verifier($fiche_de($r, 'sn_b') !== null && !count($r['refus']), 'mêmes nom et prénom, dates différentes : deux fiches');
+$r = $ecr([$fn('sn_c', 'DU TEST', 'Naissance', '1975-03-05')]);
+verifier(count($r['refus']) === 1 && $fiche_de($r, 'sn_c') === null, 'mêmes nom, prénom et date : refusé (doublon)');
+$r = $ecr([$fn('sn_d', 'DU TEST', 'Naissance', '', '1975')]);
+verifier(count($r['refus']) === 1 && $fiche_de($r, 'sn_d') === null, 'même année connue sans date : toujours un doublon');
+$r = $ecr([$fn('sn_e', 'DU TEST', 'Naissance', '', '1990')]);
+verifier($fiche_de($r, 'sn_e') !== null, 'année différente des deux dates : coexiste');
+$del('sn_a');
+$r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sn_a']);
+verifier(($r['ok'] ?? false) && ($fiche_de($r, 'sn_a')['naissance'] ?? '') === '1975-03-05', 'Corbeille et restauration : date de naissance conservée');
+$jr = (string) $db->query("SELECT GROUP_CONCAT(ref) FROM journal WHERE action IN ('ecrireCollegues','restaurerCollegue')")->fetchColumn();
+verifier(!str_contains($jr, '1975') && !str_contains($jr, 'NAISSANCE'), 'journal : ni date de naissance ni nom');
+$db->exec("DELETE FROM collegues WHERE id LIKE 'sn\\_%'"); $db->exec('DELETE FROM collegues_corbeille');
+
 echo $echecs ? "\n$echecs échec(s)\n" : "\nTous les tests passent.\n";
 exit($echecs ? 1 : 0);

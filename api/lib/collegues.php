@@ -29,9 +29,10 @@ function collegues_schema(PDO $db): void
         if (str_contains($sql, 'EXISTS collegues')) $db->exec($sql);
     }
     // Colonnes ajoutées le 06/12/2026 (précision de « Autre », commentaire) : test d'existence par SHOW COLUMNS (SQL portable MariaDB/MySQL).
-    foreach (['autre' => 'VARCHAR(100) NOT NULL DEFAULT \'\'', 'commentaire' => 'VARCHAR(500) NOT NULL DEFAULT \'\''] as $col => $def) {
+    foreach ([['collegues_passages', 'autre', 'VARCHAR(100) NOT NULL DEFAULT \'\''], ['collegues_passages', 'commentaire', 'VARCHAR(500) NOT NULL DEFAULT \'\''],
+        ['collegues', 'naissance', 'VARCHAR(10) NOT NULL DEFAULT \'\'']] as [$table, $col, $def]) {
         try {
-            if (!$db->query("SHOW COLUMNS FROM collegues_passages LIKE '$col'")->fetch()) $db->exec("ALTER TABLE collegues_passages ADD COLUMN $col $def");
+            if (!$db->query("SHOW COLUMNS FROM $table LIKE '$col'")->fetch()) $db->exec("ALTER TABLE $table ADD COLUMN $col $def");
         } catch (Throwable) {   // deux requêtes simultanées : la seconde trouve la colonne déjà ajoutée
         }
     }
@@ -53,18 +54,32 @@ function collegues_texte(mixed $v, int $max): string
     return mb_substr(trim((string) ($v ?? '')), 0, $max);
 }
 
-// Même règle que suiviMemeIdentite (utils.js) : mêmes nom et prénom, sauf deux années connues et différentes.
+// Même règle que suiviMemeIdentite (utils.js) : mêmes nom et prénom, sauf deux dates de naissance connues et différentes ou, à défaut,
+// deux années connues et différentes (AG-077).
 function collegues_meme_identite(array $a, array $b): bool
 {
     if (collegues_norm($a['nom']) !== collegues_norm($b['nom']) || collegues_norm($a['prenom']) !== collegues_norm($b['prenom'])) return false;
-    return !($a['annee'] !== '' && $b['annee'] !== '' && $a['annee'] !== $b['annee']);
+    $na = (string) ($a['naissance'] ?? ''); $nb = (string) ($b['naissance'] ?? '');
+    if ($na !== '' && $nb !== '') return $na === $nb;
+    $x = (string) ($a['annee'] ?? ''); $y = (string) ($b['annee'] ?? '');
+    if ($x === '' && $na !== '') $x = substr($na, 0, 4);
+    if ($y === '' && $nb !== '') $y = substr($nb, 0, 4);
+    return !($x !== '' && $y !== '' && $x !== $y);
+}
+
+// Date de naissance facultative : '' ou AAAA-MM-JJ réelle, de 1940 à aujourd'hui.
+function collegues_naissance_valide(string $n): bool
+{
+    if ($n === '') return true;
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $n, $m)) return false;
+    return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) && (int) $m[1] >= 1940 && $n <= date('Y-m-d');
 }
 
 function collegues_lire(PDO $db): array
 {
     $fiches = [];
-    foreach ($db->query('SELECT id, nom, prenom, annee, fonction, service, site, cree FROM collegues ORDER BY nom, prenom, id') as $f) {
-        $fiches[] = ['id' => $f['id'], 'nom' => $f['nom'], 'prenom' => $f['prenom'], 'annee' => $f['annee'], 'fonction' => $f['fonction'],
+    foreach ($db->query('SELECT id, nom, prenom, annee, naissance, fonction, service, site, cree FROM collegues ORDER BY nom, prenom, id') as $f) {
+        $fiches[] = ['id' => $f['id'], 'nom' => $f['nom'], 'prenom' => $f['prenom'], 'annee' => $f['annee'], 'naissance' => $f['naissance'], 'fonction' => $f['fonction'],
             'service' => $f['service'], 'site' => $f['site'], 'cree' => $f['cree']];
     }
     $r = [];
@@ -121,18 +136,21 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
                 $id = collegues_texte($f['id'] ?? '', 64);
                 $nom = collegues_texte($f['nom'] ?? '', 100);
                 $annee = collegues_texte($f['annee'] ?? '', 4);
+                $naissance = collegues_texte($f['naissance'] ?? '', 10);
+                if (!collegues_naissance_valide($naissance)) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Date de naissance invalide']; continue; }
+                if ($naissance !== '') $annee = substr($naissance, 0, 4);   // l'année se déduit de la date
                 if ($id === '' || $nom === '') { $refus[] = ['op' => $i, 'raison' => 'Nom obligatoire']; continue; }
                 if ($annee !== '' && !(preg_match('/^\d{4}$/', $annee) && (int) $annee >= 1940 && (int) $annee <= $annee_max)) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Année de naissance invalide']; continue; }
-                $cible = ['nom' => $nom, 'prenom' => collegues_texte($f['prenom'] ?? '', 100), 'annee' => $annee];
+                $cible = ['nom' => $nom, 'prenom' => collegues_texte($f['prenom'] ?? '', 100), 'annee' => $annee, 'naissance' => $naissance];
                 $conflit = false;
-                foreach ($db->query('SELECT id, nom, prenom, annee FROM collegues') as $autre) {
+                foreach ($db->query('SELECT id, nom, prenom, annee, naissance FROM collegues') as $autre) {
                     if ($autre['id'] !== $id && collegues_meme_identite($autre, $cible)) { $conflit = true; break; }
                 }
                 if ($conflit) { $refus[] = ['op' => $i, 'id' => $id, 'raison' => 'Une autre fiche porte déjà ce nom et ce prénom']; continue; }
-                $db->prepare('INSERT INTO collegues (id, nom, prenom, annee, fonction, service, site, cree, maj, par) VALUES (?,?,?,?,?,?,?,?,NOW(),?) '
-                    . 'ON DUPLICATE KEY UPDATE nom = VALUES(nom), prenom = VALUES(prenom), annee = VALUES(annee), fonction = VALUES(fonction), '
+                $db->prepare('INSERT INTO collegues (id, nom, prenom, annee, naissance, fonction, service, site, cree, maj, par) VALUES (?,?,?,?,?,?,?,?,?,NOW(),?) '
+                    . 'ON DUPLICATE KEY UPDATE nom = VALUES(nom), prenom = VALUES(prenom), annee = VALUES(annee), naissance = VALUES(naissance), fonction = VALUES(fonction), '
                     . 'service = VALUES(service), site = VALUES(site), maj = NOW(), par = VALUES(par)')
-                   ->execute([$id, $nom, $cible['prenom'], $annee, collegues_texte($f['fonction'] ?? '', 120), collegues_texte($f['service'] ?? '', 120),
+                   ->execute([$id, $nom, $cible['prenom'], $annee, $naissance, collegues_texte($f['fonction'] ?? '', 120), collegues_texte($f['service'] ?? '', 120),
                        collegues_texte($f['site'] ?? '', 120), preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($f['cree'] ?? '')) ? $f['cree'] : date('Y-m-d'), $acteur]);
                 $n['fiches']++;
             } elseif ($type === 'rattachement') {
@@ -179,7 +197,7 @@ function action_ecrire_collegues(PDO $db, array $p, string $acteur): array
             } elseif ($type === 'supprimerFiche') {
                 $id = collegues_texte($op['id'] ?? '', 64);
                 // Corbeille : copie de la fiche et de ses passages avant suppression (30 jours). Rejeu d'une suppression déjà faite : rien.
-                $s = $db->prepare('SELECT id, nom, prenom, annee, fonction, service, site, cree FROM collegues WHERE id = ? FOR UPDATE'); $s->execute([$id]);
+                $s = $db->prepare('SELECT id, nom, prenom, annee, naissance, fonction, service, site, cree FROM collegues WHERE id = ? FOR UPDATE'); $s->execute([$id]);
                 $fiche = $s->fetch(PDO::FETCH_ASSOC);
                 if ($fiche) {
                     $s = $db->prepare('SELECT id, fiche_id, atelier_id, date, outils, nature, minutes, resolu, suite, suite_close, autre, commentaire, maj FROM collegues_passages WHERE fiche_id = ?'); $s->execute([$id]);
@@ -228,14 +246,14 @@ function action_restaurer_collegue(PDO $db, array $p, string $acteur): array
             $s = $db->prepare('SELECT COUNT(*) FROM collegues WHERE id = ?'); $s->execute([$id]);
             if ((int) $s->fetchColumn()) $err = 'Une fiche avec cet identifiant existe déjà';
             else {
-                foreach ($db->query('SELECT nom, prenom, annee FROM collegues') as $autre) {
-                    if (collegues_meme_identite($autre, ['nom' => $f['nom'], 'prenom' => $f['prenom'], 'annee' => $f['annee']])) { $err = 'Une autre fiche porte déjà ce nom et ce prénom'; break; }
+                foreach ($db->query('SELECT nom, prenom, annee, naissance FROM collegues') as $autre) {
+                    if (collegues_meme_identite($autre, ['nom' => $f['nom'], 'prenom' => $f['prenom'], 'annee' => $f['annee'], 'naissance' => $f['naissance'] ?? ''])) { $err = 'Une autre fiche porte déjà ce nom et ce prénom'; break; }
                 }
             }
         }
         if ($err !== null) { $db->rollBack(); collegues_verrou($db, false); return ['ok' => false, 'error' => $err]; }
-        $db->prepare('INSERT INTO collegues (id, nom, prenom, annee, fonction, service, site, cree, maj, par) VALUES (?,?,?,?,?,?,?,?,NOW(),?)')
-           ->execute([$id, $f['nom'], $f['prenom'], $f['annee'], $f['fonction'], $f['service'], $f['site'], $f['cree'], $acteur]);
+        $db->prepare('INSERT INTO collegues (id, nom, prenom, annee, naissance, fonction, service, site, cree, maj, par) VALUES (?,?,?,?,?,?,?,?,?,NOW(),?)')
+           ->execute([$id, $f['nom'], $f['prenom'], $f['annee'], (string) ($f['naissance'] ?? ''), $f['fonction'], $f['service'], $f['site'], $f['cree'], $acteur]);
         $perdus = 0; $rendus = 0;
         $limite = date('Y-m-d', strtotime('-' . COLLEGUES_MOIS . ' months'));
         foreach ($d['passages'] ?? [] as $r) {
