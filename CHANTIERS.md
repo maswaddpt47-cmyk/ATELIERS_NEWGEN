@@ -1,17 +1,27 @@
 # Chantiers en cours — ATELIERS_NEWGEN
 
-**État au 05/12/2026, 20:49 (Paris) — suivi des collègues, EN PRODUCTION.** Fiches partagées au serveur
-(tables `collegues`, `collegues_passages`, `collegues_corbeille`), conservées 12 mois, Corbeille 30 jours restaurable par tout
-conseiller (page « Collègues » et onglet 🗑️ Corbeille), année de naissance facultative, valeurs suggérées. Décisions de
-l'utilisateur (05/12) : tout conseiller voit et modifie toutes les fiches comme les ateliers ; pas d'attente du DPD ; pas
-d'interrupteur Admin ; confirmation sur la ✕ du volet. NEWGEN `main` : serveur `2f5b8c1` (API déployée ✅ ; pages relancées à la
-main après une panne GitHub, ✅) puis écran porté (commit suivant) ; NextStep `main` `8dda8ea` (pages ✅). **Fait le 05/12** : fiche T8 du registre RGPD (`ateliers-backups` `93991dd`, V0.8 non remise corrigée sur place), copie locale
-séparée par compte, boutons de la fiche en haut, consigne « pas de donnée de santé ». **Restent** : avis du DPO sur T8
-(écarts 16 et 17 du registre : mention d'information, suppression définitive immédiate), règle des homonymes sans année dans
-un collage (comportement actuel gardé : une seule fiche candidate = même personne), contrôle de la livraison par Codex (bloc
-AG-076, verdict amendé le 05/12 ; corrigé le 05/12 : copie historique gardée jusqu'à la lecture serveur et reprise en ajouts seuls, identité figée pendant envoi/lecture/restauration, verrou serveur sur les écritures du suivi, restauration sans passage de plus de 12 mois ni faux compte, journal sans ligne sur rejeu vide ; T8 complétée `a3545d2`). Copie locale effacée à la déconnexion (file gardée seulement si des opérations n'ont pas été envoyées), registre V0.9. Décidés le 05/12 : unicité en base fiche–atelier non, atelier supprimé avec passage actif et date vide d'un passage laissés (défauts antérieurs). Bloc AG-076 sorti d'AGORA. **06/12** : champ « Commentaire » (500 car.) et « Précise » (100 car., obligatoire si « Autre » coché dans outils ou nature) sur chaque passage, serveur + CSV + Corbeille + T8. **06/12, AG-077 (date de naissance au serveur, contacts sur l'appareil, export GDIN) : verdict Codex amendé, corrigé le 06/12 (import par en-têtes, œ/æ, date gardée par un ancien client, réponse retardée après déconnexion) ; Décisions du 06/12 : GDIN pas à l'ordre du jour (bouton d'export retiré, libellés « masque de saisie »), contacts gardés dans le local storage avec mention à l'écran, avis du DPD abandonné (registre T8 à jour).** **06/12, refonte** : les fiches se créent dans l'onglet Collègues (une à une avec contrôle de doublon, ou import CSV/texte, modèle CSV vierge téléchargeable) ; dans l'atelier on rattache seulement (recherche ou liste de noms), un nom inconnu n'est jamais créé ; modifier/supprimer une fiche reste sur la page Collègues. **06/12, AG-077 (option A)** : date de naissance complète au serveur (identité des doublons, année déduite) ; téléphone, mail, adresse **sur l'appareil seulement** (`suivi_contacts_v1:<compte>`), export « GDIN » local ; import CSV à 9 colonnes. Restent : avis du DPD, réponse de Codex à AG-077, registre T8 (finalité GDIN, contacts locaux). Annonce « Nouveautés » : après la démo du 08/12/2026, accord explicite sur le texte
-requis. Aucun chiffre du suivi dans le bilan mensuel avant l'audit de la règle 33. Piège : ne jamais `git add -A` dans un
-worktree où `node_modules` est un lien symbolique.
+**État au 06/12/2026, 16:40 (Paris) — suivi des collègues, EN PRODUCTION (NEWGEN `main` `047ea52` code, pages ✅ ; NextStep `main` `72361fe`).**
+Fiches partagées au serveur (tables `collegues`, `collegues_passages`, `collegues_corbeille`), conservées 12 mois, Corbeille 30 jours
+restaurable par tout conseiller ; tout conseiller voit et modifie toutes les fiches ; copie locale par compte, effacée à la déconnexion
+(file gardée seulement si des opérations n'ont pas été envoyées) ; registre RGPD V0.9 (T8) à jour (`ateliers-backups` `3cabd0e`).
+**Acquis du 06/12** : passage = « Commentaire » (500 car.) + « Précise Autre » (100 car., obligatoire si « Autre » coché dans outils ou
+nature, y compris dans le volet de rattachement, affiché sous les outils) ; **les fiches se créent seulement dans l'onglet Collègues**
+(une à une avec contrôle de doublon, ou « Importer masque de saisie » CSV/texte, « Masque de saisie vierge » téléchargeable), le volet de
+l'atelier ne fait que rattacher des fiches existantes (recherche ou liste de noms, jamais de création) ; **AG-077 (option A)** : date de
+naissance au serveur et dans la règle d'identité des homonymes, téléphone/mail/adresse **uniquement dans le local storage** du navigateur
+(par compte, jamais envoyés au serveur ni dans le CSV du bilan, note affichée à l'écran) ; verdict Codex amendé, corrigé (import lu par
+en-têtes avec lignes refusées et motif, œ/æ, date gardée par un ancien client, réponse retardée après déconnexion). **Décisions du
+06/12** : GDIN hors ordre du jour (bouton d'export retiré, plus aucune mention à l'écran), contacts gardés en local storage sans usage
+d'export, avis du DPD abandonné (registre dit « sans avis du DPO »), AG-076 tranché (pas de clé unique fiche–atelier, atelier supprimé
+avec passage actif et date vide d'un passage laissés).
+**Restent** : démo de l'utilisateur mardi 08/12 ; **Nouveautés** à annoncer seulement après la démo, texte approuvé par l'utilisateur ;
+audit règle 33 avant tout chiffre du suivi dans le bilan mensuel ; écarts 16 et 17 du registre (mention d'information des collègues,
+suppression définitive immédiate) ; règle des homonymes sans année dans un collage (une seule fiche candidate = même personne) ;
+V0.9 corrigée sur place tant qu'elle n'est pas remise (si remise : V0.10 et archiver V0.9). Contacts : ne suivent pas le conseiller d'un
+appareil à l'autre (limite connue). Pièges : ne jamais `git add -A` dans `/tmp/wt-ng2` (`node_modules` en lien symbolique) ;
+`pkill -f e2e/server.js` dans une commande qui contient ce texte se tue elle-même (écrire `[e]2e/server.js`) ; un test Playwright qui
+clique juste après le menu Collègues doit d'abord écarter la souris (la barre latérale recouvre le bouton) ; une page à boutons plus
+longs peut déclencher ce piège sur un test jusque-là vert.
 
 **Passation — 05/12/2026, 09:27 (Paris) — suivi des collègues.** L'utilisateur
 retient le prototype de Claude pour tous les collègues, quelle que soit leur
