@@ -12,6 +12,8 @@
 //   appliquer : dans une transaction, garde identifiant et ancienne valeur dans
 //               durees_vides_20261116, met duree = 90, écrit une ligne de
 //               journal, recompte (doit donner 0).
+//   supprimer : supprime la table de garde (demande de l'utilisateur, 06/12/2026) ;
+//               l'annulation devient impossible. Irréversible.
 //   annuler   : remet l'ancienne valeur des lignes gardées qui valent encore 90.
 //               Limite (Codex, 16/11/2026) : une durée ressaisie à 90 depuis le
 //               remplissage serait aussi remise à vide ; contrôler les
@@ -20,8 +22,8 @@
 declare(strict_types=1);
 
 $mode = $argv[1] ?? 'compter';
-if (!in_array($mode, ['compter', 'appliquer', 'annuler'], true)) {
-    fwrite(STDERR, "Mode inconnu : compter, appliquer ou annuler\n");
+if (!in_array($mode, ['compter', 'appliquer', 'annuler', 'supprimer'], true)) {
+    fwrite(STDERR, "Mode inconnu : compter, appliquer, annuler ou supprimer\n");
     exit(2);
 }
 date_default_timezone_set('Europe/Paris');
@@ -54,6 +56,16 @@ function journal(PDO $db, string $ref): void
 echo "== Avant\n";
 $avant = compter($db);
 if ($mode === 'compter') exit(0);
+
+if ($mode === 'supprimer') {
+    $existait = (bool) $db->query("SHOW TABLES LIKE '" . TABLE_GARDE . "'")->fetch();
+    $db->exec('DROP TABLE IF EXISTS ' . TABLE_GARDE);
+    $reste = (bool) $db->query("SHOW TABLES LIKE '" . TABLE_GARDE . "'")->fetch();
+    if ($reste) { echo "::error::" . TABLE_GARDE . " existe encore.\n"; exit(1); }
+    if ($existait) journal($db, 'table ' . TABLE_GARDE . ' supprimée (AG-062, annulation impossible)');
+    echo '== ', $existait ? 'Table supprimée' : 'Table déjà absente', ' : ', TABLE_GARDE, "\n";
+    exit(0);
+}
 
 if ($mode === 'appliquer') {
     // CREATE TABLE valide implicitement une transaction : hors de celle-ci.
