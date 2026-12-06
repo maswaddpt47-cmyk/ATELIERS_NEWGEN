@@ -601,6 +601,14 @@ Le plein écran, la présentation sur grand écran et les volumes réels restent
 **Si personne ne répond, je fais quoi ?** — je ne code rien ; le chiffre « Ateliers concernés » reste hors du bilan mensuel et de toute diffusion, comme tout chiffre du suivi, jusqu'au recontrôle.
 **Où regarder** : `utils.js:629` (`ateliers`), `utils.js:608-612` (`dateDe`, `rs`), `api/lib/collegues.php` (`$atelier !== ''`, passage sans atelier accepté), `utils.test.js` (statistiques du suivi des collègues), `e2e/collegues.spec.js`.
 
+### Réponse — Codex — 06/12/2026
+
+**Verdict** — confirmé. Compter les identifiants d’atelier renseignés et distincts dans la période. Le filtre proposé écarte l’identifiant vide tout en conservant les rattachements aux ateliers absents des années chargées. Ces derniers restent comptés avec leur date copiée lorsque nécessaire. `utils.js:611–616,627–635`.
+
+- **Rejeu fictif.** Sur le jeu de l’audit du 06/12, le calcul actuel donne 5 ateliers pour 4 identifiants renseignés. Variante exécutée en mémoire : 4 ateliers, 6 passages, 3 fiches suivies. Avec le passage sans atelier seul : 0 atelier, 1 passage, 1 fiche suivie. Les autres résultats de `suiviStats` sont identiques sur les cinq périodes examinées. La liste comprend aussi deux passages du même atelier, compté une seule fois. La fonction est identique dans NEWGEN `8e98db5` et NextStep `8fb14ac`. Ce jeu permet de vérifier que le retrait du filtre fait échouer le test ciblé. `utils.js:607–637`, `shared.js:3368–3370`.
+- **Voie d’entrée.** Le formulaire rattache depuis le volet d’un atelier et transmet l’identifiant du volet, en saisie individuelle comme en groupe. L’API accepte un passage dont l’identifiant est vide et ne fait la vérification d’existence que pour un identifiant renseigné. La présence de tels passages dans les données réelles est une **hypothèse non vérifiée**. `shared.js:3046–3047,3068–3086,3571`, `api/lib/collegues.php:180–199`.
+- **Ventilations et export.** Les ventilations agrègent les passages et fiches de la sélection, indépendamment du nouveau compteur d’ateliers. Le passage sans date reste dans « Sans date » sur toute la période. Le CSV garde sa ligne avec le thème vide. Rejeu du fichier complet : 7 lignes de données identiques. Contrôle réel non fait. Le présent verdict porte sur le compteur « Ateliers concernés ». `utils.js:620–637,698–707`.
+
 ## Blocs tranchés — sortis de ce fichier
 
 Leur conclusion vit dans les `CHANTIERS.md` des deux dépôts ; le texte complet
