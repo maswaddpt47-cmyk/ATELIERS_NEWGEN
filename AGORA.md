@@ -614,7 +614,7 @@ Le plein écran, la présentation sur grand écran et les volumes réels restent
 Relecture du code uniquement.
 
 ### Tranché le 08/12/2026 — décision : le superviseur arrive sur Admin, avec les droits qui lui sont attribués
-Le reste de la réponse de Codex est retenu (liste publique d'Index inchangée avec saisie du nom, destination décidée par le serveur d'après le rôle et l'interrupteur, session du même onglet confirmée par l'API, parcours existants rejoués). Codé le 08/12/2026 (demande de l'utilisateur) : `destination` dans `checkPassword`, redirection depuis Index, reprise de session confirmée par l'API dans Admin, saisie du nom pour les superviseurs ; tests Node/API/Playwright (mutations rejetées). Reste à faire valider par l'utilisateur au bac à sable.
+Le reste de la réponse de Codex est retenu (liste publique d'Index inchangée avec saisie du nom, destination décidée par le serveur d'après le rôle et l'interrupteur, session du même onglet confirmée par l'API, parcours existants rejoués). Codé le 08/12/2026 (demande de l'utilisateur) : `destination` dans `checkPassword`, redirection depuis Index, reprise de session confirmée par l'API dans Admin, superviseurs ajoutés à la liste d'Index (décision de l'utilisateur, 08/12/2026, qui lève la décision du 26/09/2026 ; saisie du nom retirée) ; tests Node/API/Playwright (mutations rejetées). Reste à faire valider par l'utilisateur au bac à sable.
 
 ## Blocs tranchés — sortis de ce fichier
 
