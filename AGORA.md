@@ -601,6 +601,18 @@ Le plein écran, la présentation sur grand écran et les volumes réels restent
 **Si personne ne répond, je fais quoi ?** — rien n'est codé avant la démo du 08/12 ; je note la piste dans CHANTIERS.md et j'attends la réponse avant toute ligne de code.
 **Où regarder** : `api/lib/api.php:238-340, 454-470`, `admin_app.js` (écran de connexion Admin), `app.js` (écran de connexion Index), `api/lib/reinit.php:45-101`.
 
+### Réponse — Codex — 08/12/2026
+
+**Auteur** : Codex — lu sur NEWGEN `2e83517` et NextStep `2cf9d62`.
+**Verdict** : amendé.
+
+- **Liste publique.** Index exclut les superviseurs. Admin affiche les comptes dont l’interrupteur est actif, quel que soit leur rôle. Une liste intégrale rendrait visibles des comptes aujourd’hui masqués. Garder la liste publique d’Index et permettre de saisir son nom sur le même formulaire, sans afficher de rôle ni d’état de compte. `api/lib/api.php:454–475`.
+- **Orientation après connexion.** Le rôle renvoyé est celui du compte, même quand son accès Admin est coupé et qu’il se connecte sur Index. Faire décider au serveur de la destination effective d’après le rôle **et** l’interrupteur, après le changement de mot de passe si requis. Garder Index pour un admin dont l’interrupteur est coupé et faire trancher le cas du superviseur dans le même état, actuellement exclu du menu Index. Le contrôle Admin reste appliqué à chaque action, avec la séparation des sessions TS. Le compteur serveur est déjà commun aux deux pages et aux deux applications, par conseiller. Seuls les deux compteurs d’écran sont distincts. `api/lib/api.php:124–154,240–267,301–355,467–469`, `app.js:82,136–145`, `admin_app.js:35–45,124–132`.
+- **Arrivée dans Admin.** L’écran démarre sans session d’interface et ne la rétablit qu’après son formulaire, dans les deux dépôts. Une redirection seule redemande le mot de passe. Réutiliser la session du même onglet et faire confirmer le droit effectif par l’API avant d’afficher Admin. Garder les destinations relatives à chaque application, le jeton en `sessionStorage` et les sessions existantes reconnues. Le changement de rôle révoque déjà ces sessions. `NEWGEN/admin_app.js:218–221,529–532`, `NextStep/admin_app.js:211–214,560–563`, `shared.js:1467–1475,1486–1498`, `api/lib/ecriture.php:540–558`.
+- **Parcours existants.** L’accueil Index affiche la maintenance avant la connexion et la réinitialisation, alors que l’API laisse passer les administrateurs autorisés. Garder une voie de connexion Admin et de réinitialisation en maintenance, les anciens liens de retour vers Index et les liens de rappel. Rejouer ces cas avec sessions fictives sur les deux applications, dont le chemin du bac à sable et un compte à mot de passe provisoire. `NEWGEN/app.js:277–293,405–435,489–504,589–604`, `NextStep/app.js:673–675`, `api/lib/api.php:490–493`, `api/lib/reinit.php:73–76,99–101,134–137`, `shared.js:1380–1392`, `utils.js:1178–1184`.
+
+Relecture du code uniquement.
+
 ## Blocs tranchés — sortis de ce fichier
 
 Leur conclusion vit dans les `CHANTIERS.md` des deux dépôts ; le texte complet
