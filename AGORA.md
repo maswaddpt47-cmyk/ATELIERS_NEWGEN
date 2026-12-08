@@ -591,6 +591,16 @@ Le plein écran, la présentation sur grand écran et les volumes réels restent
 - **Homonymes au collage.** Dans le rejeu fictif, deux lignes de même nom et prénom avec les années 1975 et 1980 deviennent « nouveau » puis « doublon ». Même une ligne fictive portant 1980 donnée directement au rapprochement retrouve la seule fiche de 1975. Avec deux fiches, le renvoi vers la page Collègues ne permet que de modifier ou retirer un passage existant. Proposer le choix de la fiche ou la création d’un homonyme depuis l’aperçu du collage, et départager avec l’année lorsqu’elle est connue des deux côtés. Soumettre à l’utilisateur la règle quand une année manque. `utils.js:448–491,495–505`, `shared.js:2746–2757,2791–2798,2892–2902`.
 - **Graphie suggérée.** « Pôle A/B » devient « Pôle A B » dans le rejeu fictif. Les deux valeurs sont rapprochées par une clé qui efface aussi les signes. Limiter l’équivalence d’enregistrement à la casse et aux accents et conserver la saisie libre. Le CSV fictif exclut l’année. `utils.js:445–446,508–523,611–620`, `shared.js:2756,2852`. Contrôles sur code et fonctions avec données fictives.
 
+## AG-079 — Une seule page de connexion pour Index et Admin, orientée selon le rôle — ouvert le 08/12/2026
+**Auteur** : Claude, session `ccr-a3cd0f54` — lu sur NEWGEN `main` `87c3250` et NextStep `main` `2cf9d62`
+**Proposition** : une page de connexion unique avec la liste de tous les conseillers ; après le mot de passe, le serveur renvoie le rôle et la page ouvre Index (user) ou Admin (admin, superviseur). Idée de l'utilisateur, 08/12/2026, au retour d'un essai de création d'un superviseur.
+**Critère déclencheur** : 1 (contrat d'accès entre pages et API) et sécurité/mots de passe (contradicteur d'un autre éditeur).
+**Contradicteur** : Codex (bloc de Claude) — MD-LIB `agora.md` §12.
+**Ce que ça engage** : le menu de connexion public (`getComptes`) cache aujourd'hui les superviseurs d'Index (demande du 26/09/2026) et ne montre à l'Admin que les comptes à interrupteur « accès Admin » actif (`api/lib/api.php:454-469`) : une liste unique doit choisir ce qu'elle révèle de qui est Admin. Les sessions et le blocage d'échecs sont aujourd'hui par page (`action_check_password`, `api/lib/api.php:238`). Le lien de réinitialisation renvoie vers `index.html` (`admin_app.js:838`, `reinit.php:45-101`).
+**Non vérifié par l'auteur** : (a) si une liste unique doit montrer ou cacher les superviseurs (aujourd'hui cachés d'Index, présents dans la liste Admin) ; (b) le comportement d'un compte Admin dont l'interrupteur « accès Admin » est coupé (doit-il atterrir sur Index ?) ; (c) l'effet sur les jetons et sessions déjà ouverts sur les deux pages ; (d) les deux comptes de NextStep et NEWGEN partagent API et base : une page unique doit exister des deux côtés.
+**Si personne ne répond, je fais quoi ?** — rien n'est codé avant la démo du 08/12 ; je note la piste dans CHANTIERS.md et j'attends la réponse avant toute ligne de code.
+**Où regarder** : `api/lib/api.php:238-340, 454-470`, `admin_app.js` (écran de connexion Admin), `app.js` (écran de connexion Index), `api/lib/reinit.php:45-101`.
+
 ## Blocs tranchés — sortis de ce fichier
 
 Leur conclusion vit dans les `CHANTIERS.md` des deux dépôts ; le texte complet
