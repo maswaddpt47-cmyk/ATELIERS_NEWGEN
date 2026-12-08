@@ -755,7 +755,7 @@ function App(){
         view==='bilans'&&visibility.bilans&&CE(VueMesBilans,{entries,anneesChargees:annee}),
         view==='carte'&&visibility.carte&&CE(VueCarte,{entries,active:view==='carte'}),
         view==='roadmap'&&visibility.roadmap&&CE(VueRoadmap,{entries,annee:anneeReference(annee),conseillers:conseillersActivite}),
-        view==='collegues'&&CE(VueCollegues,{entries}),
+        view==='collegues'&&visibility.collegues&&CE(VueCollegues,{entries}),
         view==='gestion_ordi'&&visibility.gestion_ordi&&CE(VueGestionOrdi,{key:'go_'+(dateGestionOrdi||''),dateInitiale:dateGestionOrdi,entries,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true}),
         view==='bingo'&&visibility.bingo&&CE(VueBingo,{entries}),
         view==='corbeille'&&visibility.corbeille&&CE(VueCorbeille,null),
@@ -791,7 +791,7 @@ function App(){
         navBtn('gestion_ordi',
           CE('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},CE('rect',{x:2,y:4,width:20,height:13,rx:2}),CE('path',{d:'M8 21h8M12 17v4'})),
           'Gestion ordi', visibility.gestion_ordi),
-        navBtn('collegues',CE('span',{style:{fontSize:18,lineHeight:'20px'}},'👥'),'Collègues',true),   // prototype du bac à sable, toujours visible
+        navBtn('collegues',CE('span',{style:{fontSize:18,lineHeight:'20px'}},'👥'),'Collègues',visibility.collegues),
         navBtn('dashboard',
           CE('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},CE('path',{d:'M3 3v18h18'}),CE('rect',{x:7,y:10,width:3,height:8,rx:1}),CE('rect',{x:13,y:6,width:3,height:12,rx:1})),
           'Stats', visibility.dashboard),
