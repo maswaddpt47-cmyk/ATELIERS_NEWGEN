@@ -42,6 +42,9 @@ const API_JOURNAL_MOIS = 12;
 const API_ACTIONS_CONSEILLER = ['getAll', 'getConfig', 'getVisibility', 'saveEntry', 'saveMany', 'delete', 'verifierIds', 'selfSetPassword', 'logAccesIndex', 'usageOnglets', 'creerTicket', 'modifierTicket', 'getTickets', 'jetonAvis', 'saisirAvisPapier', 'bilanAvis', 'avisParAtelier', 'lienAtelier', 'marquerLu', 'getCollegues', 'ecrireCollegues', 'restaurerCollegue', 'commenterTicket'];
 // Jeton admin ou superviseur (ADMIN_ONLY_ACTIONS de shared.js).
 const API_ACTIONS_ADMIN = ['getCorbeille', 'restaurerCorbeille', 'purgerCorbeille', 'etatSauvegardes', 'copieMaintenant', 'saveLists', 'saveConfig', 'setConfig', 'saveVisibility', 'saveColors', 'saveEmails', 'saveCompte', 'resetPassword', 'envoyerLienReinit', 'setPassword', 'getLogs', 'getUsageOnglets', 'repondreTicket', 'supprimerTicket', 'avisAtelier', 'supprimerAvis', 'tsListe', 'tsStats', 'tsCreerCompte', 'tsReinitMdp', 'tsActiver', 'tsSupprimer', 'getAnomaliesValidees', 'validerAnomalie', 'annulerAnomalie'];
+// Réservées à l'admin, pas aux superviseurs (demande de l'utilisateur, 08/12/2026) : listes, comptes, adresses ; sauvegardes ;
+// journal des connexions ; purge définitive de la Corbeille (le superviseur garde la restauration).
+const API_ACTIONS_ADMIN_SEUL = ['saveLists', 'saveCompte', 'saveEmails', 'etatSauvegardes', 'copieMaintenant', 'getLogs', 'tsStats', 'purgerCorbeille'];
 // Seules actions d'un jeton 'ts' (page des travailleurs sociaux, AG-042).
 const API_ACTIONS_TS = ['tsAteliers', 'tsChangerMdp'];
 
@@ -153,7 +156,7 @@ function api_traiter(PDO $db, string $action, array $get, array $post): array
 
     // Listes déroulantes, comptes et adresses : réservés à l'Admin, pas aux superviseurs (demande de l'utilisateur, 08/12/2026) ;
     // la barrière est ici, l'onglet « Listes » caché dans Admin n'en est que le reflet.
-    if (in_array($action, ['saveLists', 'saveCompte', 'saveEmails'], true) && ($session['role'] ?? '') !== 'admin') {
+    if (in_array($action, API_ACTIONS_ADMIN_SEUL, true) && ($session['role'] ?? '') !== 'admin') {
         return ['ok' => false, 'error' => 'Non autorisé : réservé à l\'administrateur'];
     }
 

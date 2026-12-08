@@ -550,7 +550,7 @@ const LOGS_KEY = lsKey('adm_logs');
     }).catch(refus);
     return()=>{annule=true;};
   },[]);
-  const veilleKo=etatVeille(useVeille(auth&&(role==='admin'||role==='superviseur')))===false;
+  const veilleKo=etatVeille(useVeille(auth&&role==='admin'))===false;
   if(arrivee)return CE('div',{className:'login-wrap'},CE('div',{className:'login-card'},CE(AttenteGAS,{titre:'Ouverture de l\'Admin…'})));
   if(jetonReinit)return CE('div',{className:'login-wrap'},CE('div',{className:'login-card'},CE(VueReinitMotDePasse,{jeton:jetonReinit,onFini:()=>setJetonReinit(null)})));
   if(!auth)return CE(AdminLogin,{onLogin:(r,nom)=>{setAuth(true);setRole(r||'user');const key=r==='superviseur'?'admin':nom;if(nom){localStorage.setItem(lsKey('adm_conseiller'),key);setAdminConseiller(key);}},savedName:adminConseiller,onResetProfil:()=>{localStorage.removeItem(lsKey('adm_conseiller'));setAdminConseiller('');},conseillers:loginConseillers,indispo:apiIndispo})
@@ -641,9 +641,9 @@ const LOGS_KEY = lsKey('adm_logs');
         view==='anomalies'&&CE(VueAnomalies,{entries,onEdit:handleEdit,communes:window.COMMUNES_47_CACHE||[],apiFetch,showToast,addLog}),
         view==='gestion_ordi'&&CE(VueGestionOrdi,{key:'go_'+(dateGestionOrdi||''),dateInitiale:dateGestionOrdi,entries,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true}),
         view==='admin'&&role==='admin'&&CE(VueAdmin,{entries,onRefresh:()=>loadData(),addLog,conseillersList:lists.conseillers,onSaveColors:(c)=>{applyColors(c);},annee:anneeReference(annee),adminConseiller,initialVisibility:cachedVisibility}),
-        view==='logs_connexion'&&(role==='admin'||role==='superviseur')&&CE(VueConnexions,null),
-          view==='corbeille'&&(role==='admin'||role==='superviseur')&&CE(VueCorbeille,{peutPurger:true}),
-          view==='sauvegardes'&&(role==='admin'||role==='superviseur')&&CE(VueSauvegardes,null),
+        view==='logs_connexion'&&role==='admin'&&CE(VueConnexions,null),
+          view==='corbeille'&&(role==='admin'||role==='superviseur')&&CE(VueCorbeille,{peutPurger:role==='admin'}),
+          view==='sauvegardes'&&role==='admin'&&CE(VueSauvegardes,null),
           view==='tickets'&&(role==='admin'||role==='superviseur')&&CE(VueTickets,{admin:true,onglets:Object.values(VIEW_META).map(m=>m.label)}),
           view==='logs'&&CE('div',{className:'card'},
             CE('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14,flexWrap:'wrap',gap:8}},
@@ -771,11 +771,11 @@ const LOGS_KEY = lsKey('adm_logs');
           ),
           CE('span',{className:'bnav-lbl'},'Listes')
         ),
-        (role==='admin'||role==='superviseur')&&navBtn('logs_connexion',
+        role==='admin'&&navBtn('logs_connexion',
           CE('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},CE('rect',{x:3,y:11,width:18,height:11,rx:2}),CE('path',{d:'M7 11V7a5 5 0 0 1 10 0v4'})),
           'Connexions'),
         (role==='admin'||role==='superviseur')&&navBtn('corbeille',CE('span',{style:{fontSize:18,lineHeight:1}},'🗑️'),'Corbeille'),
-        (role==='admin'||role==='superviseur')&&CE('div',{key:'sauvegardes',style:{position:'relative',display:'flex'}},navBtn('sauvegardes',CE('span',{style:{fontSize:18,lineHeight:1}},'💾'),'Sauvegardes'),veilleKo&&CE(PastilleAlerte,{titre:'Surveillance du serveur interrompue'})),
+        role==='admin'&&CE('div',{key:'sauvegardes',style:{position:'relative',display:'flex'}},navBtn('sauvegardes',CE('span',{style:{fontSize:18,lineHeight:1}},'💾'),'Sauvegardes'),veilleKo&&CE(PastilleAlerte,{titre:'Surveillance du serveur interrompue'})),
         (role==='admin'||role==='superviseur')&&CE('div',{key:'tickets',style:{position:'relative',display:'flex'}},navBtn('tickets',CE('span',{style:{fontSize:18,lineHeight:1}},'🎫'),'Tickets'),CE(PastilleNouveautes,{nb:nbTickets,libelle:'nouveau(x) ticket(s)'}))
       )
     ),
