@@ -151,6 +151,12 @@ function api_traiter(PDO $db, string $action, array $get, array $post): array
         return ['ok' => false, 'error' => 'Non autorisé : réservé aux administrateurs'];
     }
 
+    // Listes déroulantes, comptes et adresses : réservés à l'Admin, pas aux superviseurs (demande de l'utilisateur, 08/12/2026) ;
+    // la barrière est ici, l'onglet « Listes » caché dans Admin n'en est que le reflet.
+    if (in_array($action, ['saveLists', 'saveCompte', 'saveEmails'], true) && ($session['role'] ?? '') !== 'admin') {
+        return ['ok' => false, 'error' => 'Non autorisé : réservé à l\'administrateur'];
+    }
+
     $r = api_action_protegee($db, $action, $p, $session);
     // Traçabilité : toute action d'administration réussie est journalisée au
     // nom de la personne CONNECTÉE (audit du 24/09/2026), avec sa cible.

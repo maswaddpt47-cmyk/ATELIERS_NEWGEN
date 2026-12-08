@@ -705,7 +705,7 @@ const LOGS_KEY = lsKey('adm_logs');
     ),
 
     // Modale listes
-    showListes&&CE(VueListes,{
+    showListes&&role==='admin'&&CE(VueListes,{
       lists,
       onSave:handleSaveLists,
       onClose:()=>setShowListes(false),
@@ -755,7 +755,7 @@ const LOGS_KEY = lsKey('adm_logs');
         role==='admin'&&navBtn('admin',
           CE('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},CE('circle',{cx:12,cy:12,r:3}),CE('path',{d:'M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14'})),
           'Admin'),
-        CE('button',{
+        role==='admin'&&CE('button',{
           className:'bnav-btn'+(showListes?' active':''),
           onClick:()=>setShowListes(true),
           'aria-label':'Listes'

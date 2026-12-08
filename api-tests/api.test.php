@@ -156,6 +156,13 @@ $db->exec("UPDATE comptes SET role = 'superviseur' WHERE conseiller = 'Conseille
 $sup = appel(['action' => 'checkPassword'], ['conseiller' => 'Conseiller Test', 'password' => 'Secret-Test-47!', 'source' => 'index.html']);
 $db->exec("UPDATE comptes SET role = 'admin' WHERE conseiller = 'Conseiller Test'");
 verifier(($sup['ok'] ?? false) === true && ($sup['destination'] ?? '') === 'admin', 'destination : superviseur à accès Admin → admin');
+// Listes, comptes et adresses : réservés à l'admin ; le superviseur est refusé côté serveur (08/12/2026).
+$S = ['token' => $sup['token']];
+foreach ([['saveLists', ['lists' => json_encode(['statuts' => ['X'], 'conseillers' => ['Conseiller Test']])]], ['saveCompte', ['conseiller' => 'Nouveau Venu', 'role' => 'admin']], ['saveEmails', ['emails' => '{}']]] as [$act, $par]) {
+    $r = appel(['action' => $act], $S + $par);
+    verifier(($r['ok'] ?? null) === false && str_contains($r['error'] ?? '', 'réservé à l\'administrateur'), "superviseur : $act refusé par le serveur");
+}
+verifier(($db->query("SELECT role FROM comptes WHERE conseiller = 'Nouveau Venu'")->fetchColumn()) === 'user', 'superviseur : aucun rôle modifié');
 
 for ($i = 0; $i < 5; $i++) appel(['action' => 'checkPassword'], ['conseiller' => 'Nouveau Venu', 'password' => 'faux']);
 $r = appel(['action' => 'checkPassword'], ['conseiller' => 'Nouveau Venu', 'password' => 'ancien-en-clair']);
