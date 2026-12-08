@@ -193,7 +193,7 @@ $r = appel(['action' => 'getAll', 'year' => '2026', 'token' => $admin['token']])
 verifier(($r['ok'] ?? null) === false, 'jeton dans l\'URL : refusé');
 $r = appel(['action' => 'getAll', 'year' => '2026'], ['token' => $user['token']]);
 verifier($r['ok'] === true, 'jeton dans le corps : accepté');
-verifier(array_keys($r) === ['ok', 'entries', 'lists', 'visibility', 'conseiller_colors', 'stockOrdinateurs', 'materielsCaches', 'conseillers_inactifs', 'rappelsFiches', 'vacances', 'tickets', 'lu'], 'clés de la réponse conseiller = GAS NEWGEN sans emails : ' . implode(',', array_keys($r)));
+verifier(array_keys($r) === ['ok', 'entries', 'lists', 'visibility', 'conseiller_colors', 'stockOrdinateurs', 'materielsCaches', 'conseillers_inactifs', 'superviseurs', 'rappelsFiches', 'vacances', 'tickets', 'lu'], 'clés de la réponse conseiller = GAS NEWGEN sans emails : ' . implode(',', array_keys($r)));
 // RGPD (25/09/2026) : les adresses mail ne vont qu'à l'Admin.
 verifier(!str_contains(json_encode($r), 'nouveau.venu@example.org'), '[RGPD-15] getAll conseiller : aucune adresse mail');
 $ra = appel(['action' => 'getAll', 'year' => '2026'], ['token' => $admin['token']]);
@@ -552,6 +552,8 @@ verifier($nbComptes('Orphelin Test') === 1, 'saveLists sans liste de conseillers
 appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'conseillers' => ['Conseiller Test', 'Nouvelle Recrue'], 'publics' => [], 'materiels' => ['Ordinateur']])]);
 verifier($nbComptes('Orphelin Test') === 0, 'conseiller retiré de la liste : son compte est supprimé');
 verifier($nbComptes('Super Test') === 1 && $nbComptes('Nouvelle Recrue') === 1, 'superviseur et conseiller listé gardés');
+$sv = appel(['action' => 'getAll'], $A)['superviseurs'] ?? null;
+verifier(is_array($sv) && in_array('Super Test', $sv, true) && !in_array('Nouvelle Recrue', $sv, true), 'getAll : superviseurs (noms) écartés des vues d\'activité des conums');
 $db->exec("DELETE FROM comptes WHERE conseiller = 'Super Test'");
 // Structures partenaires (AG-069, 25/11/2026) : liste tenue par l'Admin, aucun compte, jamais un nom de conseiller.
 appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'conseillers' => ['Conseiller Test', 'Nouvelle Recrue'], 'publics' => [], 'materiels' => ['Ordinateur'], 'structures' => ['France Services Santé', 'Mission locale']])]);
