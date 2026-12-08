@@ -302,7 +302,10 @@ function action_check_password(PDO $db, array $p): array
        ->execute([hash('sha256', $jeton), $nom, $compte['role'], date('Y-m-d H:i:s', time() + API_JETON_DUREE_S)]);
     // Journalisé ici (le GAS attendait un logLogin du client, falsifiable).
     api_journal($db, 'login', $nom, '', $compte['role'], 1, 0, (string) ($p['userAgent'] ?? ''), (string) ($p['source'] ?? ''));
-    $r = ['ok' => true, 'role' => $compte['role'], 'token' => $jeton];
+    // Page de connexion unique (AG-079) : le serveur décide de la destination d'après le rôle ET l'interrupteur « accès Admin »
+    // (même règle que api_acces_admin). Un admin dont l'interrupteur est coupé reste sur Index.
+    $dest = in_array($compte['role'], API_ROLES_ADMIN, true) && (int) $compte['actif'] === 1 ? 'admin' : 'index';
+    $r = ['ok' => true, 'role' => $compte['role'], 'token' => $jeton, 'destination' => $dest];
     if ((int) $compte['doit_changer'] === 1) $r['doit_changer'] = true;   // l'écran de connexion (Index et Admin) impose alors le changement
     return $r;
 }

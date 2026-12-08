@@ -146,6 +146,16 @@ $db->exec('USE ateliers_test_api');
 verifier((int) $db->query("SELECT COUNT(*) FROM sessions WHERE jeton_hash = '" . hash('sha256', $admin['token']) . "'")->fetchColumn() === 1, '[RGPD-05] seule l\'empreinte du jeton est en base');
 $user = appel(['action' => 'checkPassword'], ['conseiller' => 'Nouveau Venu', 'password' => 'ancien-en-clair']);
 verifier($user['ok'] === true && ($user['doit_changer'] ?? false) === true, 'ancien mot de passe en clair : connexion, avec doit_changer');
+// Page de connexion unique (AG-079) : destination décidée par le serveur d'après le rôle ET l'interrupteur « accès Admin ».
+verifier(($admin['destination'] ?? '') === 'admin' && ($user['destination'] ?? '') === 'index', 'destination : admin actif → admin, conseiller → index');
+$db->exec("UPDATE comptes SET actif = 0 WHERE conseiller = 'Conseiller Test'");
+$coupe = appel(['action' => 'checkPassword'], ['conseiller' => 'Conseiller Test', 'password' => 'Secret-Test-47!', 'source' => 'index.html']);
+$db->exec("UPDATE comptes SET actif = 1 WHERE conseiller = 'Conseiller Test'");
+verifier(($coupe['ok'] ?? false) === true && ($coupe['destination'] ?? '') === 'index', 'destination : admin dont l\'interrupteur est coupé → index');
+$db->exec("UPDATE comptes SET role = 'superviseur' WHERE conseiller = 'Conseiller Test'");
+$sup = appel(['action' => 'checkPassword'], ['conseiller' => 'Conseiller Test', 'password' => 'Secret-Test-47!', 'source' => 'index.html']);
+$db->exec("UPDATE comptes SET role = 'admin' WHERE conseiller = 'Conseiller Test'");
+verifier(($sup['ok'] ?? false) === true && ($sup['destination'] ?? '') === 'admin', 'destination : superviseur à accès Admin → admin');
 
 for ($i = 0; $i < 5; $i++) appel(['action' => 'checkPassword'], ['conseiller' => 'Nouveau Venu', 'password' => 'faux']);
 $r = appel(['action' => 'checkPassword'], ['conseiller' => 'Nouveau Venu', 'password' => 'ancien-en-clair']);
