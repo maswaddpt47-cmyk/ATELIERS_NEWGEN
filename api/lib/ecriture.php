@@ -522,6 +522,14 @@ function action_save_lists(PDO $db, array $p): array
             $nom = trim((string) $nom);
             if ($nom !== '' && mb_strlen($nom) <= 100) $ins->execute([$nom]);
         }
+        // Un conseiller retiré de la liste perd son compte (sinon il restait dans les menus de connexion). Jamais un
+        // admin ni un superviseur ; jamais si la page n'a pas envoyé de liste de conseillers (page ancienne, liste vide).
+        $gardes = array_values(array_filter(array_map(fn($n) => trim((string) $n), (array) ($lists['conseillers'] ?? [])), fn($n) => $n !== ''));
+        if (array_key_exists('conseillers', $lists) && $gardes) {
+            $ph = implode(',', array_fill(0, count($gardes), '?'));
+            $db->prepare("DELETE FROM sessions WHERE conseiller IN (SELECT conseiller FROM comptes WHERE role = 'user' AND conseiller NOT IN ($ph))")->execute($gardes);
+            $db->prepare("DELETE FROM comptes WHERE role = 'user' AND conseiller NOT IN ($ph)")->execute($gardes);
+        }
         $db->commit();
     } catch (Throwable $e) { $db->rollBack(); throw $e; }
     return ['ok' => true];

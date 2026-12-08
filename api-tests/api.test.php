@@ -521,9 +521,21 @@ verifier($db->query("SELECT COUNT(*) FROM avis WHERE atelier_id = '{$idsLongs[0]
 verifier((appel(['action' => 'purgerCorbeille'], $A + ['ids' => json_encode(array_map('strval', range(1, 201)))])['ok'] ?? true) === false, 'suppression définitive : 200 ateliers au plus par envoi');
 verifier((appel(['action' => 'purgerCorbeille'], $A + ['_id' => 'pur'])['ok'] ?? true) === false, 'suppression définitive : l\'ancien format « _id » séparé par des virgules est refusé');
 $db->exec("DELETE FROM ateliers_corbeille WHERE id = 'pur'");
+$comptesAvant = $db->query("SELECT * FROM comptes WHERE role = 'user'")->fetchAll(PDO::FETCH_ASSOC);
+$sessionsAvant = $db->query('SELECT * FROM sessions')->fetchAll(PDO::FETCH_ASSOC);   // saveLists supprime désormais les comptes absents de la liste : rétablis plus bas pour la suite
 appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'conseillers' => ['Conseiller Test', 'Nouvelle Recrue'], 'publics' => [], 'materiels' => ['Ordinateur']])]);
 verifier(appel(['action' => 'getAll'], $A)['lists']['conseillers'] === ['Conseiller Test', 'Nouvelle Recrue'], 'saveLists relu');
 verifier($db->query("SELECT hash IS NULL FROM comptes WHERE conseiller = 'Nouvelle Recrue'")->fetchColumn() == 1, 'compte créé par saveLists, sans mot de passe');
+// Un conseiller retiré de la liste perd son compte ; un admin ou superviseur jamais ; une liste absente ou vide ne supprime rien.
+$db->exec("INSERT INTO comptes (conseiller, hash, role, actif, doit_changer) VALUES ('Orphelin Test', NULL, 'user', 1, 1), ('Super Test', NULL, 'superviseur', 1, 1)");
+$nbComptes = fn($n) => (int) $db->query("SELECT COUNT(*) FROM comptes WHERE conseiller = '$n'")->fetchColumn();
+appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'publics' => [], 'materiels' => ['Ordinateur']])]);
+appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'conseillers' => [], 'publics' => [], 'materiels' => ['Ordinateur']])]);
+verifier($nbComptes('Orphelin Test') === 1, 'saveLists sans liste de conseillers (ou vide) : aucun compte supprimé');
+appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'conseillers' => ['Conseiller Test', 'Nouvelle Recrue'], 'publics' => [], 'materiels' => ['Ordinateur']])]);
+verifier($nbComptes('Orphelin Test') === 0, 'conseiller retiré de la liste : son compte est supprimé');
+verifier($nbComptes('Super Test') === 1 && $nbComptes('Nouvelle Recrue') === 1, 'superviseur et conseiller listé gardés');
+$db->exec("DELETE FROM comptes WHERE conseiller = 'Super Test'");
 // Structures partenaires (AG-069, 25/11/2026) : liste tenue par l'Admin, aucun compte, jamais un nom de conseiller.
 appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'conseillers' => ['Conseiller Test', 'Nouvelle Recrue'], 'publics' => [], 'materiels' => ['Ordinateur'], 'structures' => ['France Services Santé', 'Mission locale']])]);
 verifier(appel(['action' => 'getAll'], $A)['lists']['structures'] === ['France Services Santé', 'Mission locale'], 'structures partenaires : liste enregistrée et relue');
@@ -532,6 +544,9 @@ $r = appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' =>
 verifier(($r['ok'] ?? null) === false && appel(['action' => 'getAll'], $A)['lists']['structures'] === ['France Services Santé', 'Mission locale'], 'structure portant le nom d\'un conseiller (casse ignorée) : refusée, liste intacte');
 appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'conseillers' => ['Conseiller Test', 'Nouvelle Recrue'], 'publics' => [], 'materiels' => ['Ordinateur']])]);
 verifier(appel(['action' => 'getAll'], $A)['lists']['structures'] === ['France Services Santé', 'Mission locale'], 'page ancienne sans « structures » : la liste en base est gardée');
+// Rétablit les comptes et sessions du jeu d'essai retirés par les saveLists ci-dessus.
+foreach ($comptesAvant as $c) { $cols = implode(',', array_keys($c)); $ph = implode(',', array_fill(0, count($c), '?')); $db->prepare("INSERT IGNORE INTO comptes ($cols) VALUES ($ph)")->execute(array_values($c)); }
+foreach ($sessionsAvant as $c) { $cols = implode(',', array_keys($c)); $ph = implode(',', array_fill(0, count($c), '?')); $db->prepare("INSERT IGNORE INTO sessions ($cols) VALUES ($ph)")->execute(array_values($c)); }
 $r = appel(['action' => 'resetPassword'], $A + ['conseiller' => 'Nouvelle Recrue']);
 verifier($r['ok'] === true && strlen($r['newPassword']) === 12, 'resetPassword : mot de passe provisoire aléatoire');
 $nr = appel(['action' => 'checkPassword'], ['conseiller' => 'Nouvelle Recrue', 'password' => $r['newPassword']]);
