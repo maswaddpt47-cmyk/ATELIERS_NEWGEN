@@ -613,6 +613,9 @@ Le plein écran, la présentation sur grand écran et les volumes réels restent
 
 Relecture du code uniquement.
 
+### Tranché le 08/12/2026 — décision : le superviseur arrive sur Admin, avec les droits qui lui sont attribués
+Le reste de la réponse de Codex est retenu (liste publique d'Index inchangée avec saisie du nom, destination décidée par le serveur d'après le rôle et l'interrupteur, session du même onglet confirmée par l'API, parcours existants rejoués). Aucun code avant la démo du 08/12 ; le bloc reste ouvert pour la réalisation.
+
 ## Blocs tranchés — sortis de ce fichier
 
 Leur conclusion vit dans les `CHANTIERS.md` des deux dépôts ; le texte complet
