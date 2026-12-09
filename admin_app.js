@@ -617,6 +617,7 @@ const LOGS_KEY = lsKey('adm_logs');
           title:'Changer d\'identité',
           onClick:()=>{if(controleSaisie.current&&!controleSaisie.current.confirmerSortie())return;localStorage.removeItem(lsKey('adm_conseiller'));setAdminConseiller('');}
         },CE('span',{className:'topbar-ico-tel'},'👤'),CE('span',{className:'topbar-lbl'},'Changer')),
+        CE('a',{href:'index.html',className:'topbar-changer-btn',title:'Ouvrir mon espace conseiller (Index), sans nouvelle connexion',style:{textDecoration:'none'}},CE('span',{className:'topbar-ico-tel'},'🏠'),CE('span',{className:'topbar-lbl'},'Espace conseiller')),
         CE('button',{
           className:'topbar-changer-btn',
           title:'Déconnexion',
