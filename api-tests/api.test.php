@@ -376,6 +376,14 @@ $refus = array_map(fn($x) => $lien($x)['ok'] ?? null, [
     ['_id' => 'entry_1', 'op' => 'remplacer', 'url' => $lienOk['url']],
     ['_id' => 'absent', 'op' => 'ajouter', 'titre' => 'x', 'url' => 'https://partage.lotetgaronne.fr/s/z']]);
 verifier($refus === array_fill(0, 7, false) && $lire('entry_1')['liens'] === [$lienOk], 'liens : autre site, http, identifiants, titre trop long, opération ou atelier inconnus refusés — ' . json_encode($refus));
+// Mentimeter (09/12/2026) : accepté, ses sosies refusés ; retiré aussitôt pour ne pas changer les comptes qui suivent.
+$menti = 'https://www.mentimeter.com/app/presentation/abc123';
+$rm = $lien(['_id' => 'entry_1', 'op' => 'ajouter', 'titre' => 'Menti', 'url' => $menti]);
+$vu = in_array($menti, array_column($lire('entry_1')['liens'], 'url'), true);
+$lien(['_id' => 'entry_1', 'op' => 'retirer', 'url' => $menti]);
+$sosies = array_map(fn($u) => $lien(['_id' => 'entry_1', 'op' => 'ajouter', 'titre' => 'x', 'url' => $u])['ok'] ?? null,
+    ['https://www.mentimeter.com.evil.com/a', 'http://www.mentimeter.com/a', 'https://evil.com/www.mentimeter.com']);
+verifier(($rm['ok'] ?? null) === true && $vu && $sosies === [false, false, false] && $lire('entry_1')['liens'] === [$lienOk], 'liens : Mentimeter accepté, sosies refusés, état rétabli');
 $rp = $lien(['_id' => 'entry_1', 'op' => 'ajouter', 'titre' => 'x', 'url' => 'https://partage.lotetgaronne.fr/public.php/dav/files/abc/?accept=zip&files=a.pdf']);
 $rp2 = $lien(['_id' => 'entry_1', 'op' => 'ajouter', 'titre' => 'x', 'url' => 'https://partage.lotetgaronne.fr/%70ublic.php/dav/files/abc']);
 verifier(($rp['ok'] ?? null) === false && str_contains($rp['error'] ?? '', 'lien interne du fichier') && ($rp2['ok'] ?? null) === false

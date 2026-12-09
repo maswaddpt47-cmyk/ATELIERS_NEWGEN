@@ -161,7 +161,7 @@ test('index — volet : lien Partage47 ajouté puis retiré par l\'action dédi�
     const url = page.getByPlaceholder('https://partage.lotetgaronne.fr/…');
     await url.fill('https://evil.example/partage.lotetgaronne.fr');
     await expect(page.getByRole('button', { name: '+ Ajouter' })).toBeDisabled();
-    await expect(page.getByText('Seule une adresse https de partage.lotetgaronne.fr est acceptée.')).toBeVisible();
+    await expect(page.getByText('Seules les adresses https de Partage47 (partage.lotetgaronne.fr) ou de Mentimeter sont acceptées.')).toBeVisible();
     await page.getByPlaceholder('Titre (ex. Résultats PIX)').fill('Résultats PIX');
     await url.fill('https://partage.lotetgaronne.fr/index.php/s/abc123');
     await page.getByRole('button', { name: '+ Ajouter' }).click();

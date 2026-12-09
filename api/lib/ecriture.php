@@ -249,11 +249,11 @@ function api_bilan_lu(mixed $v): array|string
 // Convertit un atelier reçu du client en ligne de la table, ou null.
 // Liens Partage47 d'un atelier (AG-065, 19/11/2026) : https et hôte partage.lotetgaronne.fr
 // seulement, sans identifiants ni port ; aucun fichier n'est stocké chez Alwaysdata.
-const API_LIENS_HOTES = ['partage.lotetgaronne.fr'];
+const API_LIENS_HOTES = ['partage.lotetgaronne.fr', 'www.mentimeter.com', 'www.menti.com'];   // + Mentimeter (09/12/2026)
 const API_LIENS_MAX = 5;
 // Raison du refus ('' si acceptée), même règle que utils.js (lienPartageRaison). /public.php
 // (lien de téléchargement interne de Partage47) ne s'ouvre pas, même connecté (20/11/2026).
-const API_LIEN_REFUS_SITE = 'Seule une adresse https de partage.lotetgaronne.fr est acceptée';
+const API_LIEN_REFUS_SITE = 'Seules les adresses https de Partage47 (partage.lotetgaronne.fr) ou de Mentimeter sont acceptées';
 const API_LIEN_REFUS_PUBLIC = "Ce lien Partage47 ne s'ouvre pas : copiez le lien interne du fichier (barre d'adresse du fichier ouvert) ou son lien de partage";
 function api_lien_partage_raison(string $u): string
 {
