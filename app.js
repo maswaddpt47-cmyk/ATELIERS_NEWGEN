@@ -301,6 +301,8 @@ function App(){
   // Superviseurs : ils pilotent, ils n'animent pas — hors des vues d'activité des conums (demande de l'utilisateur, 08/12/2026).
   const[superviseurs,setSuperviseurs]=React.useState([]);
   const conseillersActivite=React.useMemo(()=>(lists.conseillers||[]).filter(c=>!superviseurs.includes(c)),[lists.conseillers,superviseurs]);
+  // Les ateliers d'un superviseur sont écartés des vues d'activité (Roadmap, Planning, Dashboard) : décision AG-079 du 08/12/2026, retest du 09/12.
+  const entriesActivite=React.useMemo(()=>superviseurs.length?entries.filter(e=>!superviseurs.includes(e.conseiller)):entries,[entries,superviseurs]);
   const[lastSync,setLastSync]      = React.useState(null);
   const[online,setOnline]          = React.useState(navigator.onLine);
   const[showPicker,setShowPicker]   = React.useState(false);
@@ -749,12 +751,12 @@ function App(){
       !loading&&!error&&CE('div',{className:'view-anim',key:view+'_'+(filtreConseiller||'all')},
         view==='historique'&&visibility.historique&&CE(VueHistorique,{ouvertureRappel,onRappelOuvert:setOuvertureRappel,onOuvrirGestionOrdi:visibility.gestion_ordi?(d=>{setDateGestionOrdi(d||null);setView('gestion_ordi');}):null,entries,onEdit:handleEdit,onDelete:handleDelete,onRefresh:()=>loadData(),onEntryUpdated:appliquerEntree,onDuplicate:handleDuplicate,initConseiller:filtreConseiller,onResetConseiller:()=>{},canDelete:true,onChangeConseiller:c=>setFiltreConseiller(c==='Tous'?null:c)}),
         view==='agenda'&&visibility.agenda&&CE(VueAgendaSemaine,{onNouveau:visibility.saisie?handleNouveauLe:undefined,entries,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true,initConseiller:filtreConseiller,accentColor}),
-        view==='planning'&&visibility.planning&&CE(VuePlanning,{annees:annee,onCycle:visibility.saisie?handleCycleCreneaux:undefined,onNouveau:visibility.saisie?handleNouveauLe:undefined,conseillerFixe:(()=>{try{return sessionStorage.getItem('gs_conseiller')||'';}catch(_){return '';}})(),entries,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true,accentColor,conseillers:conseillerActifs}),
+        view==='planning'&&visibility.planning&&CE(VuePlanning,{annees:annee,onCycle:visibility.saisie?handleCycleCreneaux:undefined,onNouveau:visibility.saisie?handleNouveauLe:undefined,conseillerFixe:(()=>{try{return sessionStorage.getItem('gs_conseiller')||'';}catch(_){return '';}})(),entries:entriesActivite,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true,accentColor,conseillers:conseillerActifs}),
         view==='calendrier'&&visibility.calendrier&&CE(VueCalendrier,{onNouveau:visibility.saisie?handleNouveauLe:undefined,onImportICS:visibility.saisie?handleImportICS:undefined,entries,onEdit:handleEdit,onDelete:handleDelete,onRefresh:()=>loadData(),onEntryUpdated:appliquerEntree,onDuplicate:handleDuplicate,initConseiller:filtreConseiller,onResetConseiller:()=>{},canDelete:true,onChangeConseiller:c=>setFiltreConseiller(c==='Tous'?null:c)}),
-        view==='dashboard'&&visibility.dashboard&&CE(VueDashboardTabs,{entries,anneesChargees:annee,conseillers:conseillersActivite,sansBilans:true}),
+        view==='dashboard'&&visibility.dashboard&&CE(VueDashboardTabs,{entries:entriesActivite,anneesChargees:annee,conseillers:conseillersActivite,sansBilans:true}),
         view==='bilans'&&visibility.bilans&&CE(VueMesBilans,{entries,anneesChargees:annee}),
         view==='carte'&&visibility.carte&&CE(VueCarte,{entries,active:view==='carte'}),
-        view==='roadmap'&&visibility.roadmap&&CE(VueRoadmap,{entries,annee:anneeReference(annee),conseillers:conseillersActivite}),
+        view==='roadmap'&&visibility.roadmap&&CE(VueRoadmap,{entries:entriesActivite,annee:anneeReference(annee),conseillers:conseillersActivite}),
         view==='collegues'&&visibility.collegues&&CE(VueCollegues,{entries}),
         view==='gestion_ordi'&&visibility.gestion_ordi&&CE(VueGestionOrdi,{key:'go_'+(dateGestionOrdi||''),dateInitiale:dateGestionOrdi,entries,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true}),
         view==='bingo'&&visibility.bingo&&CE(VueBingo,{entries}),

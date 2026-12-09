@@ -165,6 +165,23 @@ foreach ([['saveLists', ['lists' => json_encode(['statuts' => ['X'], 'conseiller
 verifier(($db->query("SELECT role FROM comptes WHERE conseiller = 'Nouveau Venu'")->fetchColumn()) === 'user', 'superviseur : aucun rôle modifié');
 $r = appel(['action' => 'restaurerCorbeille'], $S + ['_id' => 'inexistant']);
 verifier(!str_contains($r['error'] ?? '', 'réservé à l\'administrateur'), 'superviseur : la restauration de la Corbeille reste permise');
+// Chemins génériques d'écriture de Listes (retest Codex du 09/12/2026) : setConfig/saveConfig écrivent n'importe quelle clé ;
+// le superviseur est refusé sur toutes les clés de Listes, l'admin passe, une clé hors Listes reste permise au superviseur.
+$cfgLu = fn($k) => $db->query("SELECT valeur FROM config WHERE cle = " . $db->quote($k))->fetchColumn();
+foreach (['setConfig', 'saveConfig'] as $act) {
+    foreach (['list_conseillers', 'lists', 'emails', 'rappels_actifs', 'rappels_fiches', 'materiels_caches'] as $cle) {
+        $avant = $cfgLu($cle);
+        $r = appel(['action' => $act], $S + ['key' => $cle, 'value' => 'PIRATE']);
+        verifier(($r['ok'] ?? null) === false && str_contains($r['error'] ?? '', 'réservé à l\'administrateur') && $cfgLu($cle) === $avant, "superviseur : $act sur « $cle » refusé et valeur inchangée");
+    }
+}
+$msgAvant = $cfgLu('maintenance_msg');
+$r = appel(['action' => 'setConfig'], $S + ['key' => 'maintenance_msg', 'value' => 'Msg superviseur']);
+verifier(($r['ok'] ?? null) === true && $cfgLu('maintenance_msg') === 'Msg superviseur', 'superviseur : setConfig hors Listes reste permis');
+$db->prepare("REPLACE INTO config (cle, valeur) VALUES ('maintenance_msg', ?)")->execute([$msgAvant === false ? '' : $msgAvant]);
+$r = appel(['action' => 'setConfig'], ['token' => $admin['token'], 'key' => 'rappels_fiches', 'value' => 'false']);
+verifier(($r['ok'] ?? null) === true, 'admin : setConfig sur une clé de Listes permis');
+$db->exec("DELETE FROM config WHERE cle = 'rappels_fiches'");
 
 for ($i = 0; $i < 5; $i++) appel(['action' => 'checkPassword'], ['conseiller' => 'Nouveau Venu', 'password' => 'faux']);
 $r = appel(['action' => 'checkPassword'], ['conseiller' => 'Nouveau Venu', 'password' => 'ancien-en-clair']);
