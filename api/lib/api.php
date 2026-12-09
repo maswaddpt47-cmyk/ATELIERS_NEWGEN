@@ -45,9 +45,10 @@ const API_ACTIONS_ADMIN = ['getCorbeille', 'restaurerCorbeille', 'purgerCorbeill
 // Réservées à l'admin, pas aux superviseurs (demande de l'utilisateur, 08/12/2026) : listes, comptes, adresses ; sauvegardes ;
 // journal des connexions ; purge définitive de la Corbeille (le superviseur garde la restauration).
 const API_ACTIONS_ADMIN_SEUL = ['saveLists', 'saveCompte', 'saveEmails', 'etatSauvegardes', 'copieMaintenant', 'getLogs', 'tsStats', 'purgerCorbeille'];
-// Clés de config qui sont le contenu de « Listes » (listes, adresses, interrupteurs de rappels, matériel masqué) : setConfig et
-// saveConfig écrivent n'importe quelle clé, donc ces chemins génériques sont aussi réservés à l'admin (retest Codex, 09/12/2026).
-const API_CLES_LISTES = ['lists', 'emails', 'rappels_actifs', 'rappels_fiches', 'materiels_caches'];
+// setConfig / saveConfig écrivent n'importe quelle clé : un non-admin (superviseur) n'écrit que celles de cette liste FERMÉE, comparées
+// telles quelles (===, sans trim ni casse). Une liste de refus ne tenait pas : la base compare les clés sans casse, sans accents et sans
+// espace final (utf8mb4_unicode_ci), donc « LISTS » ou « lists  » écrasaient la ligne « lists » (retest Codex du 09/12/2026, 2e défaut).
+const API_CLES_CONFIG_NON_ADMIN = ['stock_ordinateurs', 'maintenance', 'maintenance_msg', 'tickets_mail_demandeur'];
 // Seules actions d'un jeton 'ts' (page des travailleurs sociaux, AG-042).
 const API_ACTIONS_TS = ['tsAteliers', 'tsChangerMdp'];
 
@@ -164,8 +165,7 @@ function api_traiter(PDO $db, string $action, array $get, array $post): array
     }
 
     if (in_array($action, ['saveConfig', 'setConfig'], true) && ($session['role'] ?? '') !== 'admin') {
-        $cle = trim((string) ($p['key'] ?? ''));
-        if (str_starts_with($cle, 'list_') || in_array($cle, API_CLES_LISTES, true)) {
+        if (!is_string($p['key'] ?? null) || !in_array($p['key'], API_CLES_CONFIG_NON_ADMIN, true)) {
             return ['ok' => false, 'error' => 'Non autorisé : réservé à l\'administrateur'];
         }
     }

@@ -175,6 +175,29 @@ foreach (['setConfig', 'saveConfig'] as $act) {
         verifier(($r['ok'] ?? null) === false && str_contains($r['error'] ?? '', 'réservé à l\'administrateur') && $cfgLu($cle) === $avant, "superviseur : $act sur « $cle » refusé et valeur inchangée");
     }
 }
+// Variantes de clé équivalentes pour MySQL (collation utf8mb4_unicode_ci : casse, accents, espace final, caractère ignorable) :
+// elles écrasaient la ligne réservée alors que la clé canonique était refusée (retest Codex du 09/12/2026, 2e défaut).
+$canon = ['list_conseillers', 'list_statuts', 'lists', 'emails', 'rappels_actifs', 'rappels_fiches', 'materiels_caches'];
+$ajoutes = [];
+foreach ($canon as $c) if ($cfgLu($c) === false) { $db->prepare('INSERT INTO config (cle, valeur) VALUES (?, ?)')->execute([$c, 'ORIGINE']); $ajoutes[] = $c; }
+$nbLignes = (int) $db->query('SELECT COUNT(*) FROM config')->fetchColumn();
+$variantes = [];
+foreach ($canon as $c) {
+    $variantes[] = strtoupper($c); $variantes[] = ucfirst($c); $variantes[] = $c . ' '; $variantes[] = $c . "\u{200B}";
+    $variantes[] = strtr($c, ['e' => 'é', 'a' => 'à']); $variantes[] = ' ' . $c; $variantes[] = strtoupper($c) . "\t";
+}
+$equivMysql = 0;   // garde : au moins une variante est bien « la même clé » pour la base, sinon le test ne prouverait rien
+foreach ($variantes as $v) if ((int) $db->query('SELECT COUNT(*) FROM config WHERE cle = ' . $db->quote($v))->fetchColumn() > 0) $equivMysql++;
+verifier($equivMysql >= 10, "variantes de clé : $equivMysql équivalentes pour la collation de la base (garde du test)");
+$avantCfg = $db->query('SELECT cle, valeur FROM config ORDER BY cle')->fetchAll(PDO::FETCH_KEY_PAIR);
+$tokens = ['superviseur' => $S['token'], 'conseiller' => $user['token']];
+foreach ($tokens as $qui => $tk) foreach (['setConfig', 'saveConfig'] as $act) {
+    $acceptees = 0;
+    foreach ($variantes as $v) { $r = appel(['action' => $act], ['token' => $tk, 'key' => $v, 'value' => 'PIRATE']); if (($r['ok'] ?? null) === true) $acceptees++; }
+    verifier($acceptees === 0, "$qui : $act refuse les variantes de clés réservées ($acceptees acceptée(s))");
+}
+verifier($db->query('SELECT cle, valeur FROM config ORDER BY cle')->fetchAll(PDO::FETCH_KEY_PAIR) === $avantCfg && (int) $db->query('SELECT COUNT(*) FROM config')->fetchColumn() === $nbLignes, 'variantes de clés : configuration strictement inchangée');
+foreach ($ajoutes as $c) $db->prepare('DELETE FROM config WHERE cle = ?')->execute([$c]);
 $msgAvant = $cfgLu('maintenance_msg');
 $r = appel(['action' => 'setConfig'], $S + ['key' => 'maintenance_msg', 'value' => 'Msg superviseur']);
 verifier(($r['ok'] ?? null) === true && $cfgLu('maintenance_msg') === 'Msg superviseur', 'superviseur : setConfig hors Listes reste permis');
