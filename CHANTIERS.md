@@ -66,6 +66,8 @@ si la parité n'est pas à jour ou si NextStep a des commits non poussés. **Ne 
 
 ## Reste ouvert
 
+- **Incident de l'hébergeur Alwaysdata du 15/12/2026 (mail du 18/12/2026)** : renouvellement des secrets en cours, suivi détaillé tenu hors de ce dépôt public. État au 18/12/2026 : l'accès de déploiement a été renouvelé et vérifié par un déploiement réussi ; le déploiement de l'API reste en échec tant que la connexion à la base avec les nouveaux identifiants n'est pas rétablie (reprise en cours). Décisions en attente de l'utilisateur : changement forcé des mots de passe de l'application ; information du DPD du CD47 et inscription au registre des violations.
+
 **Nouveautés** : prochain `id` **41** (non annoncés : bandeau « nouvelle version », 16/11 ; avis en graphes, 19/11) ; jamais `admin: true` ; jamais 12, 16, 19, 24, 25, 26 ni 29 (publiés puis retirés).
 
 1. **Bac à sable NextStep** (AG-033) : coupure d'urgence éprouvée le 17/11 ; restent à voir au navigateur les
