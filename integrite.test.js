@@ -62,7 +62,7 @@ exit 0
 }
 
 // Script distant, dans un faux dossier personnel avec un journal HTTP du jour.
-function distant({ journal = [], temoinEnv = MARQUE, depuis = DEPUIS_HIER, differe = null }) {
+function distant({ journal = [], temoinEnv = MARQUE, depuis = DEPUIS_HIER, differe = null, cles = null }) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'integrite-'));
   const bin = path.join(home, '.bin'); fs.mkdirSync(bin);
   outils(bin);
@@ -70,6 +70,7 @@ function distant({ journal = [], temoinEnv = MARQUE, depuis = DEPUIS_HIER, diffe
   fs.mkdirSync(path.join(home, 'admin', 'logs'), { recursive: true });
   const fichier = path.join(home, 'admin', 'logs', 'ateliers_http.log');
   fs.writeFileSync(fichier, journal.length ? journal.join('\n') + '\n' : '');
+  if (cles !== null) { fs.mkdirSync(path.join(home, '.ssh')); fs.writeFileSync(path.join(home, '.ssh', 'authorized_keys'), cles); }
   const log = path.join(home, 'appels'); fs.writeFileSync(log, '');
   const env = Object.assign({}, process.env, { HOME: home, PATH: bin + ':' + process.env.PATH, LOG: log, JOURNAL: fichier, DEPUIS: depuis, TEMOIN: temoinEnv });
   if (differe) { const f = path.join(home, 'differe'); fs.writeFileSync(f, differe + '\n'); env.DIFFERE = f; }
@@ -142,6 +143,19 @@ test('un jour clos vide reste IMPOSSIBLE même avec un témoin du jour (aucune t
   const r = distant({ journal: [ordinaire(HIER), temoin()], depuis: DEPUIS_AVANT_HIER });
   assert.match(r.out, new RegExp('^IMPOSSIBLE : aucune requête journalisée le ' + AVANT_HIER_ISO + ' : couverture non établie', 'm'));
   assert.match(r.out, /retrouvée : 1 ligne\(s\) conforme\(s\)/);
+});
+
+test('authorized_keys vide (clés gérées dans le panel) : état sain, pas de IMPOSSIBLE sur les clés', () => {
+  const r = distant({ journal: [ordinaire(HIER), temoin()], cles: '' });
+  assert.match(r.out, /^aucune clé dans authorized_keys/m);
+  assert.doesNotMatch(r.out, /IMPOSSIBLE : lecture des empreintes/);
+});
+
+test('authorized_keys illisible (contenu qui n\'est pas une clé) : IMPOSSIBLE reste levé', () => {
+  const r = distant({ journal: [ordinaire(HIER), temoin()], cles: '\n' });
+  assert.match(r.out, /^IMPOSSIBLE : lecture des empreintes des clés/m);
+  const r2 = distant({ journal: [ordinaire(HIER), temoin()], cles: 'pas une clé\n' });
+  assert.match(r2.out, /^IMPOSSIBLE : lecture des empreintes des clés/m);
 });
 
 test('le rapport ne montre ni l\'adresse IP ni la requête brute du témoin', () => {

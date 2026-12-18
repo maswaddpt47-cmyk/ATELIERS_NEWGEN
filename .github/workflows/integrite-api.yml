@@ -174,7 +174,9 @@ jobs:
 
           echo "== clés SSH autorisées (empreintes publiques, date)"
           if [ -f ~/.ssh/authorized_keys ]; then
-            if k=$(ssh-keygen -lf ~/.ssh/authorized_keys 2>/dev/null); then echo "$k" | awk '{print $1, $2, $4}'
+            # Fichier vide = aucune clé ajoutée à la main (les clés se gèrent dans l'interface Alwaysdata) : état sain, pas une lecture impossible.
+            if [ ! -s ~/.ssh/authorized_keys ]; then echo "aucune clé dans authorized_keys (fichier vide ; clés gérées dans l'interface Alwaysdata)"
+            elif k=$(ssh-keygen -lf ~/.ssh/authorized_keys 2>/dev/null); then echo "$k" | awk '{print $1, $2, $4}'
             else impossible "lecture des empreintes des clés"; fi
             stat -c "modifié le %y" ~/.ssh/authorized_keys
             find ~/.ssh -type f -newermt "$DEPUIS" 2>/dev/null | grep -q . && alerte "~/.ssh modifié depuis $DEPUIS (clé ajoutée ?)"
