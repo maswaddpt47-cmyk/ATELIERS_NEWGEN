@@ -218,6 +218,7 @@ Règle 22. Ne pas reproposer une piste écartée sans fait nouveau. **En attente
 - 10/10 — progression début → fin de cycle dans les avis — « pour l'instant », à reprendre quand un cycle sera bouclé.
 - 12/10 — synchroniser l'import Outlook PC ↔ téléphone — « trop compliqué » : passerait par le serveur (donnée personnelle).
 - 12/10 — envoi du .ics par mail ou bouton de partage — « reste manuel » : une seule étape gagnée.
+- 20/12 — désactiver (ou renouveler) le mot de passe SSH Alwaysdata après le piratage du 18/12, puis supprimer le secret `ALWAYSDATA_SSH_PASSWORD` — « laisse tomber » : accès par clé seule déjà utilisé partout, aucun workflow n'emploie le mot de passe ; à reprendre sur fait nouveau (connexion suspecte par mot de passe, nouvel incident).
 
 ## Retest du 06/12/2026 — reprise sur le delta du suivi des collègues
 Version testée : 44427255d5bc391d5af7037f3148a4274325f6e9
