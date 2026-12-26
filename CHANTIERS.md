@@ -1,20 +1,15 @@
 # Chantiers en cours — ATELIERS_NEWGEN
 
-État au **26/12/2026**, 19:55 (Paris) — essai de style « néon » **en bac à sable seulement** (branche `sandbox`, `aa9a7e9e`,
-`shared.js?v=396`, 146 tests navigateur ✅, déploiement ✅). **Rien en production** (`main` : `shared.js?v=387`) ; NextStep non touché.
+État au **26/12/2026**, soir (Paris) — style « néon » **EN PRODUCTION** sur NEWGEN (`main` `6a2cf13`, `shared.js?v=396`, `app.js?v=66`,
+`admin_app.js?v=127`, pages ✅) et NextStep (`main` `e0d643e`, `shared.js?v=373`, `app.js?v=74`, `admin_app.js?v=128`, pages ✅). Accord de l'utilisateur
+(« oui, produis ») après contrôle du thème clair et de l'écran PC 1280x720 (onglets Carte, Logs, Listes, Connexions, Tickets, données fictives).
 
-**Passation — essai de style**
-- **Fait** : fond et liserés néon sur les onglets, mise en page commune (angles 14 px, intérieur 16 px, titres), mini-KPI habillés comme la
-  Synthèse (2 colonnes sur téléphone), journées Agenda/Calendrier détourées, frise et Densité de la Roadmap suivant le thème sombre.
-  L'essentiel est dans `shared.js` (bloc `.neon-vue` sous `@media screen`), classe posée sur `main` dans `app.js` et `admin_app.js`.
-  Voir `git diff main sandbox`. Dernier retour de l'utilisateur : « Super ».
-- **Pas vérifié** : thème clair et écran PC après les derniers commits ; onglets Carte, Logs, Listes, Connexions, Tickets ; Bingo avec
-  données ; impression depuis le mode sombre ; fluidité sur téléphone. Le bac à sable n'est pas joignable depuis la session cloud.
-- **À décider** : mise en production (question posée, **pas encore de oui**). Si oui : porter sur NEWGEN **et** NextStep (son `shared.js`
-  diffère : reporter, pas copier), bumper les `?v=`, vérifier avec `attendre-deploiement.sh`. Nouveautés : texte à faire approuver.
-- **À savoir** : les liserés des cartouches des Bilans annulent le « sans liseré » du 28/10, à la demande de l'utilisateur.
-  Un push de **code** sur `main` écrase l'essai dans le bac à sable (la branche `sandbox` le conserve). Les pages NextStep du bac à
-  sable viennent actuellement de sa branche `sandbox`, en retard sur son `main`.
+**Passation — style néon**
+- **Fait** : bloc `.neon-vue` dans `shared.js` ; classe posée sur `main` (`app-main-v2`) dans NEWGEN, sur `.app-main` dans NextStep (mise en page à
+  barre latérale, sans `app-main-v2` : la règle de fond vise les deux). 146 tests NEWGEN et 128 tests NextStep ✅ avant push.
+- **Pas vérifié** : Bingo avec données réelles, impression depuis le mode sombre, fluidité sur téléphone, rendu NextStep sur le serveur
+  (pages Pages non ouvertes depuis la session cloud : hôte refusé). L'utilisateur confirme sur ses appareils.
+- **À décider** : Nouveautés (texte à faire approuver, prochain `id` 41) ; la branche `sandbox` n'a plus de raison d'avance (elle suit `main`).
 
 ---
 
