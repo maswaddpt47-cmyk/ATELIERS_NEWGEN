@@ -1,6 +1,24 @@
 # Chantiers en cours — ATELIERS_NEWGEN
 
-État au **06/12/2026**, 16:40 (Paris) — suivi des collègues, **EN PRODUCTION** (NEWGEN `main` code `047ea52`, pages ✅ ; NextStep `main` `72361fe`, pages ✅).
+État au **26/12/2026**, 19:55 (Paris) — essai de style « néon » **en bac à sable seulement** (branche `sandbox`, `aa9a7e9e`,
+`shared.js?v=396`, 146 tests navigateur ✅, déploiement ✅). **Rien en production** (`main` : `shared.js?v=387`) ; NextStep non touché.
+
+**Passation — essai de style**
+- **Fait** : fond et liserés néon sur les onglets, mise en page commune (angles 14 px, intérieur 16 px, titres), mini-KPI habillés comme la
+  Synthèse (2 colonnes sur téléphone), journées Agenda/Calendrier détourées, frise et Densité de la Roadmap suivant le thème sombre.
+  L'essentiel est dans `shared.js` (bloc `.neon-vue` sous `@media screen`), classe posée sur `main` dans `app.js` et `admin_app.js`.
+  Voir `git diff main sandbox`. Dernier retour de l'utilisateur : « Super ».
+- **Pas vérifié** : thème clair et écran PC après les derniers commits ; onglets Carte, Logs, Listes, Connexions, Tickets ; Bingo avec
+  données ; impression depuis le mode sombre ; fluidité sur téléphone. Le bac à sable n'est pas joignable depuis la session cloud.
+- **À décider** : mise en production (question posée, **pas encore de oui**). Si oui : porter sur NEWGEN **et** NextStep (son `shared.js`
+  diffère : reporter, pas copier), bumper les `?v=`, vérifier avec `attendre-deploiement.sh`. Nouveautés : texte à faire approuver.
+- **À savoir** : les liserés des cartouches des Bilans annulent le « sans liseré » du 28/10, à la demande de l'utilisateur.
+  Un push de **code** sur `main` écrase l'essai dans le bac à sable (la branche `sandbox` le conserve). Les pages NextStep du bac à
+  sable viennent actuellement de sa branche `sandbox`, en retard sur son `main`.
+
+---
+
+Acquis au **06/12/2026**, 16:40 (Paris) — suivi des collègues, **EN PRODUCTION** (NEWGEN `main` code `047ea52`, pages ✅ ; NextStep `main` `72361fe`, pages ✅).
 Fiches partagées au serveur (tables `collegues`, `collegues_passages`, `collegues_corbeille`), conservées 12 mois, Corbeille 30 jours
 restaurable par tout conseiller ; tout conseiller voit et modifie toutes les fiches ; copie locale par compte, effacée à la déconnexion
 (file gardée seulement si des opérations n'ont pas été envoyées) ; registre RGPD V0.9 (T8) à jour (`ateliers-backups` `3cabd0e`).
