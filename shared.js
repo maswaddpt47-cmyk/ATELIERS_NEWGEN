@@ -43,6 +43,8 @@ html .app-main-v2.neon-vue{background:var(--g-fond)}
 [data-theme="dark"] .neon-vue .card:nth-of-type(even) h2{color:var(--g-n2);text-shadow:0 0 12px var(--g-n2);border-bottom-color:var(--g-n2)}
 .neon-vue .kpi{border-width:1.5px 1.5px 1.5px 4px;box-shadow:0 0 20px -4px var(--g-n1)}
 [data-theme="dark"] .neon-vue .kpi .val{text-shadow:0 0 14px currentColor}
+/* Liserés néon des blocs qui ne sont pas des .card : Bilans, Historique, Bingo, Admin. */
+.neon-vue .neon-bloc,.neon-vue .kpi-mini,.neon-vue .kpi-mini-v2,.neon-vue .search-always,.neon-vue .filter-panel-v2,.neon-vue .bingo-card:not(.selected),.neon-vue .admin-section{border:1.5px solid var(--nc,var(--g-n1));box-shadow:0 0 16px -3px var(--nc,var(--g-n1))!important}
 }
 @media(max-width:600px){.analyse-vue .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.analyse-vue .dashboard-charts{grid-template-columns:minmax(0,1fr)!important}}
 .analyse-note{font-size:12px;line-height:1.6;color:var(--text,#475569);margin:0 0 12px}
@@ -7378,7 +7380,7 @@ function VueBilans({entries,moi,anneesChargees}){
   const isDark=document.documentElement.getAttribute('data-theme')==='dark';
   const BG=isDark?'#1a1d27':'#ffffff',BG2=isDark?'#252836':'#f3f4f6',BORD=isDark?'#2d3148':'#e5e7eb',TXT=isDark?'#e2e8f0':'#111827',TXT2=isDark?'#94a3b8':'#6b7280';
   // Fond pastel de la couleur de la tuile, comme dans l'Analyse et la Synthèse (28/10/2026).
-  const kpi=(label,value,sub,color,icon)=>CE('div',{key:label,style:{background:`linear-gradient(${color}${isDark?'24':'14'},${color}${isDark?'24':'14'}),${BG}`,borderRadius:6,padding:14,borderLeft:`4px solid ${color}`,boxShadow:'0 1px 6px rgba(0,0,0,.15)',minWidth:0}},
+  const kpi=(label,value,sub,color,icon)=>CE('div',{key:label,className:'neon-bloc',style:{'--nc':color,background:`linear-gradient(${color}${isDark?'24':'14'},${color}${isDark?'24':'14'}),${BG}`,borderRadius:6,padding:14,borderLeft:`4px solid ${color}`,boxShadow:'0 1px 6px rgba(0,0,0,.15)',minWidth:0}},
     CE('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:6}},
       CE('div',{style:{minWidth:0}},
         CE('div',{style:{fontSize:10,color:TXT2,fontWeight:700,textTransform:'uppercase',letterSpacing:'.06em',marginBottom:5}},label),
@@ -7390,7 +7392,7 @@ function VueBilans({entries,moi,anneesChargees}){
   const TEINTES=[['Programmation','#16a34a','📊'],['Ateliers par mois','#2563eb','📅'],['Thématiques','#7c3aed','🏷️'],['Par thématique','#7c3aed','🏷️'],
     ['Organismes','#f97316','🤝'],['Participations par commune','#db2777','📍'],['Par conseiller','#2563eb','👤'],['Fiches bilan','#65a30d','📝'],['Avis des stagiaires','#f97316','💬']];
   const carte=(titreC,...enfants)=>{const[,c,ico]=TEINTES.find(([d])=>titreC.startsWith(d))||['','#64748b','▪️'];
-    return CE('div',{key:titreC,style:{borderRadius:10,padding:14,minWidth:0,color:TXT,boxShadow:'0 1px 6px rgba(0,0,0,.1)',
+    return CE('div',{key:titreC,className:'neon-bloc',style:{'--nc':c,borderRadius:10,padding:14,minWidth:0,color:TXT,boxShadow:'0 1px 6px rgba(0,0,0,.1)',
       background:isDark?`linear-gradient(135deg,${c}29,${BG} 70%)`:`linear-gradient(135deg,${c}14,#ffffff 70%)`}},
       CE('div',{style:{display:'flex',alignItems:'center',gap:6,fontSize:11,fontWeight:800,color:isDark?'#e2e8f0':c,textTransform:'uppercase',letterSpacing:'.06em',marginBottom:12,paddingBottom:8,borderBottom:`1px solid ${c}33`}},
         CE('span',{style:{fontSize:15}},ico),titreC),...enfants);};
@@ -7420,10 +7422,10 @@ function VueBilans({entries,moi,anneesChargees}){
   // liseré, barres animées proportionnelles au plus grand nombre de chaque liste.
   const aVenirCarte=()=>{const va=b.aVenir;
     const autres=Object.keys(va.statuts).filter(k=>k!=='Planifié');
-    const liste=(titreL,ico,l,cle,couleur)=>l.length>0&&CE('div',{style:{minWidth:0,background:BG,borderRadius:8,padding:'10px 12px',boxShadow:'0 1px 4px rgba(0,0,0,.08)'}},
+    const liste=(titreL,ico,l,cle,couleur)=>l.length>0&&CE('div',{className:'neon-bloc',style:{'--nc':couleur,minWidth:0,background:BG,borderRadius:8,padding:'10px 12px',boxShadow:'0 1px 4px rgba(0,0,0,.08)'}},
       CE('div',{style:{fontSize:12,fontWeight:700,marginBottom:6,color:couleur}},ico+' '+titreL),
       CE(BarresAVenir,{lignes:l.slice(0,8).map(x=>({nom:x[cle],n:x.ateliers})),couleur}));
-    return CE('div',{style:{borderRadius:10,padding:14,color:TXT,boxShadow:'0 1px 6px rgba(0,0,0,.1)',
+    return CE('div',{className:'neon-bloc',style:{'--nc':'#6366f1',borderRadius:10,padding:14,color:TXT,boxShadow:'0 1px 6px rgba(0,0,0,.1)',
       background:isDark?'linear-gradient(135deg,rgba(59,130,246,.16),rgba(139,92,246,.16))':'linear-gradient(135deg,#eff6ff,#f5f3ff)'}},
       CE('div',{style:{display:'flex',alignItems:'center',gap:8,marginBottom:12,flexWrap:'wrap'}},
         CE('span',{style:{fontSize:20}},'🔭'),
@@ -7447,7 +7449,7 @@ function VueBilans({entries,moi,anneesChargees}){
   return CE('div',{style:{fontFamily:"'Segoe UI',system-ui,sans-serif"}},
     // Bandeau et choix de la période
     // Bandeau clair (demande du 28/10/2026 : le noir ne plaisait pas).
-    CE('div',{style:{background:BG,borderTop:'3px solid var(--accent,#2563eb)',borderBottom:`1px solid ${BORD}`,borderRadius:'6px 6px 0 0',padding:'10px 14px',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
+    CE('div',{className:'neon-bloc',style:{background:BG,borderTop:'3px solid var(--accent,#2563eb)',borderBottom:`1px solid ${BORD}`,borderRadius:'6px 6px 0 0',padding:'10px 14px',display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}},
       CE('div',{style:{flex:'1 1 180px',minWidth:0}},
         CE('span',{style:{fontSize:14,fontWeight:700,color:isDark?'#93c5fd':'#1e3a8a'}},libPeriode+(conum?' — '+conum:'')),
         CE('span',{style:{fontSize:11,color:TXT2}},' · Ateliers Inclusion Numérique')),
