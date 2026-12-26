@@ -46,6 +46,11 @@ html .app-main-v2.neon-vue{background:var(--g-fond)}
 /* Liserés néon des blocs qui ne sont pas des .card : Bilans, Historique, Bingo, Admin. */
 .neon-vue .neon-bloc,.neon-vue .kpi-mini,.neon-vue .kpi-mini-v2,.neon-vue .search-always,.neon-vue .filter-panel-v2,.neon-vue .bingo-card:not(.selected),.neon-vue .admin-section{border:1.5px solid var(--nc,var(--g-n1));box-shadow:0 0 16px -3px var(--nc,var(--g-n1))!important}
 .neon-vue .atelier-card-v2{border:1.5px solid var(--c,var(--g-n1));border-left-width:4px;box-shadow:0 0 16px -4px var(--c,var(--g-n1))!important}
+/* Mise en page commune : angles 14 px, intérieur 16 px, un seul style de titre de bloc. */
+.neon-vue .card,.neon-vue .kpi,.neon-vue .neon-bloc,.neon-vue .kpi-mini,.neon-vue .kpi-mini-v2,.neon-vue .search-always,.neon-vue .filter-panel-v2,.neon-vue .conseiller-bar-v2,.neon-vue .alerte-retard-v2,.neon-vue .atelier-card-v2,.neon-vue .admin-section{border-radius:14px!important}
+.neon-vue .card,.neon-vue .admin-section,.neon-vue .atelier-card-v2{padding:16px}
+.neon-vue .card h2,.neon-vue .admin-section h3{font-size:16px!important;font-weight:700!important;color:#1e3a8a}
+[data-theme="dark"] .neon-vue .admin-section h3{color:var(--g-n1)}
 }
 @media(max-width:600px){.analyse-vue .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.analyse-vue .dashboard-charts{grid-template-columns:minmax(0,1fr)!important}}
 .analyse-note{font-size:12px;line-height:1.6;color:var(--text,#475569);margin:0 0 12px}
@@ -2582,7 +2587,7 @@ function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefi
   const sStyle=(err)=>({...iStyle(err),cursor:'pointer',appearance:'auto'});
   const nStyle=()=>({...iStyle(false),fontSize:18,fontWeight:700,textAlign:'center'});
   const taStyle=(err)=>({...iStyle(err),minHeight:84,resize:'vertical'});
-  const secStyle={background:'#fff',borderRadius:14,padding:'18px 20px',marginBottom:12,boxShadow:'0 1px 4px rgba(0,0,0,.07)',borderTop:`3px solid ${ac}`};
+  const secStyle={background:'#fff',borderRadius:14,padding:16,marginBottom:12,boxShadow:'0 1px 4px rgba(0,0,0,.07)',borderTop:`3px solid ${ac}`};
 
   // ── Statut pills ─────────────────────────────────────────
   const SDOTS={'Planifié':'#3b82f6','Réalisé':'#22c55e','Annulé':'#ef4444','Reporté':'#f59e0b','Non réalisé':'#94a3b8'};
@@ -6675,7 +6680,7 @@ function VueRoadmap({entries,annee,conseillers}){
       ),
 
       // KPIs
-      CE('div',{style:{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:10,marginBottom:14}},
+      CE('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(110px,1fr))',gap:10,marginBottom:14}},
         [
           {label:'Ateliers',value:kpis.total,color:'#1e3a8a'},
           {label:'Réalisés',value:kpis.realises,color:'#16a34a'},
