@@ -32,6 +32,14 @@ nav button.notif:hover{background:#b91c1c}
 .analyse-vue .kpi{border-left-width:4px}
 [data-theme="dark"] .analyse-vue .kpi div:not(.val){color:#cbd5e1!important}
 [data-theme="dark"] .analyse-vue .kpi .val{filter:brightness(1.35)}
+.analyse-vue{--g-n1:#2563eb;--g-n2:#7c3aed}
+[data-theme="dark"] .analyse-vue{--g-n1:#22d3ee;--g-n2:#a78bfa;--g-fond:radial-gradient(ellipse 90% 520px at 0% 0%,rgba(37,99,235,.5),transparent 70%),radial-gradient(ellipse 90% 600px at 100% 35%,rgba(124,58,237,.42),transparent 70%),radial-gradient(ellipse 90% 600px at 0% 75%,rgba(8,145,178,.38),transparent 70%),#050814}
+.analyse-vue .card{border:1.5px solid var(--g-n1);box-shadow:0 0 18px -2px var(--g-n1),inset 0 0 24px -16px var(--g-n1)}
+.analyse-vue .card:nth-of-type(even){border-color:var(--g-n2);box-shadow:0 0 18px -2px var(--g-n2),inset 0 0 24px -16px var(--g-n2)}
+[data-theme="dark"] .analyse-vue .card h2{color:var(--g-n1);text-shadow:0 0 12px var(--g-n1);border-bottom-color:var(--g-n1)}
+[data-theme="dark"] .analyse-vue .card:nth-of-type(even) h2{color:var(--g-n2);text-shadow:0 0 12px var(--g-n2);border-bottom-color:var(--g-n2)}
+.analyse-vue .kpi{border-width:1.5px 1.5px 1.5px 4px;box-shadow:0 0 20px -4px var(--g-n1)}
+[data-theme="dark"] .analyse-vue .kpi .val{text-shadow:0 0 14px currentColor}
 }
 @media screen and (max-width:600px){.analyse-vue{padding:8px}}
 @media(max-width:600px){.analyse-vue .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.analyse-vue .dashboard-charts{grid-template-columns:minmax(0,1fr)!important}}
