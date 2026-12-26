@@ -69,6 +69,9 @@ html .app-main-v2.neon-vue{background:var(--g-fond)}
 [data-theme="dark"] .neon-vue .cal-cell,[data-theme="dark"] .neon-vue .ag-jour,[data-theme="dark"] .neon-vue .ag-case{border-color:#64748b!important}
 [data-theme="dark"] .neon-vue .ag-jour,[data-theme="dark"] .neon-vue .ag-case{background:var(--surface)!important}
 [data-theme="dark"] .neon-vue .ag-num{color:var(--text)!important}
+.neon-vue .card.road-frise{border-width:2px;box-shadow:0 0 24px 0 var(--g-n2),inset 0 0 24px -16px var(--g-n2)}
+.neon-vue .card.road-frise{border-color:var(--g-n2)}
+[data-theme="dark"] .neon-vue .road-frise th{background:var(--surface-2)!important}
 [data-theme="dark"] .neon-vue .road-periode{background:var(--g-carte)!important}
 [data-theme="dark"] .neon-vue .road-periode>span{color:#cbd5e1!important}
 }
@@ -6736,21 +6739,21 @@ function VueRoadmap({entries,annee,conseillers}){
     ),
 
     // ── GANTT ────────────────────────────────────────────────
-    viewMode==='gantt'&&CE('div',{className:'card',style:{padding:0,overflow:'hidden'}},
+    viewMode==='gantt'&&CE('div',{className:'card road-frise',style:{padding:0,overflow:'hidden'}},
       // En-tête mois
-      CE('div',{style:{display:'flex',borderBottom:'1px solid #e2e8f0',background:'#f8fafc'}},
-        CE('div',{style:{width:170,minWidth:170,padding:'8px 16px',fontSize:10,fontWeight:700,color:'#9ca3af',textTransform:'uppercase',letterSpacing:'.08em',borderRight:'1px solid #e2e8f0'}},'Conseiller'),
+      CE('div',{style:{display:'flex',borderBottom:'1px solid var(--border)',background:'var(--surface-2)'}},
+        CE('div',{style:{width:170,minWidth:170,padding:'8px 16px',fontSize:10,fontWeight:700,color:'#9ca3af',textTransform:'uppercase',letterSpacing:'.08em',borderRight:'1px solid var(--border)'}},'Conseiller'),
         CE('div',{style:{flex:1,position:'relative',height:32}},
           monthMarkers.map((m,i)=>CE('div',{key:i,style:{
             position:'absolute',left:m.pos+'%',top:0,height:'100%',
-            borderLeft:'1px dashed #e2e8f0',display:'flex',alignItems:'center',paddingLeft:5
+            borderLeft:'1px dashed var(--border)',display:'flex',alignItems:'center',paddingLeft:5
           }},CE('span',{style:{fontSize:10,fontWeight:700,color:'#9ca3af',whiteSpace:'nowrap'}},m.label))),
           todayPos!==null&&CE('div',{style:{
             position:'absolute',left:todayPos+'%',top:0,height:'100%',
             borderLeft:'2px solid #dc2626',pointerEvents:'none'
           }},CE('span',{style:{
             position:'absolute',top:6,left:4,fontSize:9,color:'#dc2626',
-            fontWeight:700,whiteSpace:'nowrap',background:'#fff',padding:'0 2px',borderRadius:2
+            fontWeight:700,whiteSpace:'nowrap',background:'var(--surface)',padding:'0 2px',borderRadius:2
           }},'Auj.'))
         )
       ),
@@ -6759,17 +6762,17 @@ function VueRoadmap({entries,annee,conseillers}){
         const col=conseillerColor(conseiller)||'#1e3a8a';
         const items=filtered.filter(e=>e.conseiller===conseiller);
         return CE('div',{key:conseiller,style:{
-          display:'flex',background:ci%2===0?'#fff':'#fafbfc',
-          borderBottom:'1px solid #f0f4f8',minHeight:58
+          display:'flex',background:ci%2===0?'var(--surface)':'var(--surface-2)',
+          borderBottom:'1px solid var(--border)',minHeight:58
         }},
           CE('div',{style:{
             width:170,minWidth:170,padding:'10px 16px',
-            borderRight:'1px solid #e2e8f0',
+            borderRight:'1px solid var(--border)',
             display:'flex',alignItems:'center',gap:8
           }},
             CE('div',{style:{width:8,height:8,borderRadius:'50%',background:col,flexShrink:0,boxShadow:'0 0 4px '+col+'88'}}),
             CE('div',null,
-              CE('div',{style:{fontSize:12,fontWeight:700,color:'#1a202c',lineHeight:1.2}},conseiller.split(' ')[0]),
+              CE('div',{style:{fontSize:12,fontWeight:700,color:'var(--text)',lineHeight:1.2}},conseiller.split(' ')[0]),
               CE('div',{style:{fontSize:10,color:'#9ca3af'}},conseiller.split(' ').slice(1).join(' '))
             ),
             CE('span',{style:{
@@ -6781,7 +6784,7 @@ function VueRoadmap({entries,annee,conseillers}){
           CE('div',{style:{flex:1,position:'relative',minHeight:58}},
             monthMarkers.map((m,i)=>CE('div',{key:i,style:{
               position:'absolute',left:m.pos+'%',top:0,height:'100%',
-              borderLeft:'1px dashed #f0f4f8',pointerEvents:'none'
+              borderLeft:'1px dashed var(--border)',pointerEvents:'none'
             }})),
             todayPos!==null&&CE('div',{style:{
               position:'absolute',left:todayPos+'%',top:0,height:'100%',
@@ -6812,8 +6815,8 @@ function VueRoadmap({entries,annee,conseillers}){
         );
       }),
       // Légende
-      CE('div',{style:{display:'flex',gap:14,padding:'10px 16px',background:'#f8fafc',borderTop:'1px solid #e2e8f0',flexWrap:'wrap'}},
-        Object.entries(STATUT_STYLE).map(([s,st])=>CE('div',{key:s,style:{display:'flex',alignItems:'center',gap:5,fontSize:11,color:'#4a5568'}},
+      CE('div',{style:{display:'flex',gap:14,padding:'10px 16px',background:'var(--surface-2)',borderTop:'1px solid var(--border)',flexWrap:'wrap'}},
+        Object.entries(STATUT_STYLE).map(([s,st])=>CE('div',{key:s,style:{display:'flex',alignItems:'center',gap:5,fontSize:11,color:'var(--text-2)'}},
           CE('div',{style:{width:14,height:14,borderRadius:3,background:st.bg,display:'flex',alignItems:'center',justifyContent:'center',fontSize:7,color:'#fff',fontWeight:700}},st.label),
           s
         )),
@@ -6850,9 +6853,9 @@ function VueRoadmap({entries,annee,conseillers}){
       });
       const globalMax=Math.max(...allCounts,1);
 
-      return CE('div',{className:'card'},
+      return CE('div',{className:'card road-frise'},
         CE('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:16,flexWrap:'wrap',gap:8}},
-          CE('h3',{style:{margin:0,fontSize:14,color:'#1a202c'}},'Ateliers par mois & conseiller'),
+          CE('h3',{style:{margin:0,fontSize:14,color:'var(--text)'}},'Ateliers par mois & conseiller'),
           CE('div',{style:{display:'flex',gap:12,fontSize:11,color:'#9ca3af'}},
             CE('span',null,'▪ Clair = planifiés/autres'),
             CE('span',null,'▪ Plein = réalisés')
@@ -6863,8 +6866,8 @@ function VueRoadmap({entries,annee,conseillers}){
           :CE('div',{style:{overflowX:'auto'}},
             CE('table',{style:{width:'100%',borderCollapse:'collapse',minWidth:Math.max(400,visibleMonths.length*52+140)}},
               CE('thead',null,CE('tr',null,
-                CE('th',{style:{width:140,minWidth:140,textAlign:'left',padding:'6px 10px',fontSize:11,fontWeight:700,color:'#9ca3af',borderBottom:'2px solid #e2e8f0'}},'Conseiller'),
-                visibleMonths.map(({label},i)=>CE('th',{key:i,style:{textAlign:'center',padding:'6px 8px',fontSize:11,fontWeight:700,color:'#9ca3af',borderBottom:'2px solid #e2e8f0',whiteSpace:'nowrap'}},label))
+                CE('th',{style:{width:140,minWidth:140,textAlign:'left',padding:'6px 10px',fontSize:11,fontWeight:700,color:'#9ca3af',borderBottom:'2px solid var(--border)'}},'Conseiller'),
+                visibleMonths.map(({label},i)=>CE('th',{key:i,style:{textAlign:'center',padding:'6px 8px',fontSize:11,fontWeight:700,color:'#9ca3af',borderBottom:'2px solid var(--border)',whiteSpace:'nowrap'}},label))
               )),
               CE('tbody',null,
                 displayedConseillers.map(conseiller=>{
@@ -6878,17 +6881,17 @@ function VueRoadmap({entries,annee,conseillers}){
                     return{count:inMonth.length,realises:inMonth.filter(e=>e.statut==='Réalisé').length};
                   });
                   return CE('tr',{key:conseiller},
-                    CE('td',{style:{padding:'8px 10px',borderBottom:'1px solid #f0f4f8',whiteSpace:'nowrap'}},
+                    CE('td',{style:{padding:'8px 10px',borderBottom:'1px solid var(--border)',whiteSpace:'nowrap'}},
                       CE('div',{style:{display:'flex',alignItems:'center',gap:6}},
                         CE('div',{style:{width:8,height:8,borderRadius:'50%',background:col,flexShrink:0}}),
-                        CE('span',{style:{fontSize:12,fontWeight:700,color:'#1a202c'}},conseiller.split(' ')[0])
+                        CE('span',{style:{fontSize:12,fontWeight:700,color:'var(--text)'}},conseiller.split(' ')[0])
                       )
                     ),
                     byMonth.map((m,mi)=>{
                       const mLabel=visibleMonths[mi].label;
                       const planifies=m.count-m.realises;
                       return CE('td',{key:mi,style:{
-                        padding:'8px 4px',borderBottom:'1px solid #f0f4f8',
+                        padding:'8px 4px',borderBottom:'1px solid var(--border)',
                         verticalAlign:'bottom',textAlign:'center',position:'relative',cursor:m.count>0?'pointer':'default'
                       },
                       onMouseEnter:m.count>0?e=>{const r=e.currentTarget.getBoundingClientRect();setTooltip({conseiller,mois:mLabel,total:m.count,realises:m.realises,planifies,col,x:r.left+r.width/2,y:r.top});}:null,
