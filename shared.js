@@ -24,11 +24,14 @@ nav button.notif:hover{background:#b91c1c}
 .card h2{font-size:16px;font-weight:600;color:#1e3a8a;margin-bottom:16px;padding-bottom:10px;border-bottom:2px solid #e2e8f0}
 .analyse-vue .kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 .analyse-vue .card,.analyse-vue .kpi{min-width:0}
-/* Essai « glass + halo » (bac à sable) : écran Synthèse seulement, jamais à l'impression. */
+/* Essai « glass + halo » (bac à sable) : tous les onglets, jamais à l'impression. */
 @media screen{
-.neon-vue{--g-fond:linear-gradient(160deg,#e9effb,#f4f1fd 55%,#e8f7f8);--g-carte:rgba(255,255,255,.66);--g-bord:rgba(255,255,255,.9);--g-halo:rgba(59,130,246,.28);padding:14px;border-radius:22px;background:var(--g-fond)}
+.neon-vue{--g-fond:linear-gradient(160deg,#e9effb,#f4f1fd 55%,#e8f7f8);--g-carte:rgba(255,255,255,.66);--g-bord:rgba(255,255,255,.9);--g-halo:rgba(59,130,246,.28);}
+html .app-main-v2.neon-vue{background:var(--g-fond)}
 [data-theme="dark"] .neon-vue{--g-fond:radial-gradient(ellipse at 15% 0%,rgba(59,130,246,.2),transparent 55%),radial-gradient(ellipse at 90% 30%,rgba(167,139,250,.16),transparent 55%),#070b18;--g-carte:rgba(20,29,52,.72);--g-bord:rgba(147,197,253,.18);--g-halo:rgba(77,159,255,.45)}
-.neon-vue .card,.neon-vue .kpi{background:var(--g-carte)!important;border:1px solid var(--g-bord);border-radius:18px;box-shadow:0 0 34px -14px var(--g-halo),inset 0 1px 0 var(--g-bord);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.neon-vue .kpi{background:var(--g-carte)!important}
+.neon-vue .card{background:var(--g-carte)}
+.neon-vue .card,.neon-vue .kpi{border:1px solid var(--g-bord);border-radius:18px;box-shadow:0 0 34px -14px var(--g-halo),inset 0 1px 0 var(--g-bord)}
 .neon-vue .kpi{border-left-width:4px}
 [data-theme="dark"] .neon-vue .kpi div:not(.val):not(.kpi-trend){color:#cbd5e1!important}
 [data-theme="dark"] .neon-vue .kpi .val{filter:brightness(1.35)}
@@ -41,7 +44,6 @@ nav button.notif:hover{background:#b91c1c}
 .neon-vue .kpi{border-width:1.5px 1.5px 1.5px 4px;box-shadow:0 0 20px -4px var(--g-n1)}
 [data-theme="dark"] .neon-vue .kpi .val{text-shadow:0 0 14px currentColor}
 }
-@media screen and (max-width:600px){.neon-vue{padding:8px}}
 @media(max-width:600px){.analyse-vue .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.analyse-vue .dashboard-charts{grid-template-columns:minmax(0,1fr)!important}}
 .analyse-note{font-size:12px;line-height:1.6;color:var(--text,#475569);margin:0 0 12px}
 .ec-liquid-glass{position:relative;border-radius:18px;background:radial-gradient(ellipse at 12% 0%,rgba(255,255,255,.95),transparent 65%),linear-gradient(135deg,rgba(219,234,254,.38),rgba(255,255,255,.3) 48%,rgba(204,251,241,.24));box-shadow:inset 0 1px 1px rgba(255,255,255,.95),inset 0 -1px 1px rgba(148,163,184,.2),0 5px 16px rgba(30,64,100,.06);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
@@ -7034,7 +7036,7 @@ function VueDashboard({entries}){
   const PERIODES=[{l:'Tout'},{l:'Ce mois'},{l:'3 mois'},{l:'6 mois'},{l:'12 mois'}];
   const accent='#1e3a8a';
 
-  return CE('div',{className:'neon-vue'},
+  return CE('div',null,
 
     // ── Barre période ──
     CE('div',{className:'card',style:{marginBottom:12,padding:'12px 16px'}},
