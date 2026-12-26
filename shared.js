@@ -39,18 +39,38 @@ html .app-main-v2.neon-vue{background:var(--g-fond)}
 [data-theme="dark"] .neon-vue{--g-n1:#22d3ee;--g-n2:#a78bfa;--g-fond:radial-gradient(ellipse 90% 520px at 0% 0%,rgba(37,99,235,.5),transparent 70%),radial-gradient(ellipse 90% 600px at 100% 35%,rgba(124,58,237,.42),transparent 70%),radial-gradient(ellipse 90% 600px at 0% 75%,rgba(8,145,178,.38),transparent 70%),#050814}
 .neon-vue .card{border:1.5px solid var(--g-n1);box-shadow:0 0 18px -2px var(--g-n1),inset 0 0 24px -16px var(--g-n1)}
 .neon-vue .card:nth-of-type(even){border-color:var(--g-n2);box-shadow:0 0 18px -2px var(--g-n2),inset 0 0 24px -16px var(--g-n2)}
-[data-theme="dark"] .neon-vue .card h2{color:var(--g-n1);text-shadow:0 0 12px var(--g-n1);border-bottom-color:var(--g-n1)}
-[data-theme="dark"] .neon-vue .card:nth-of-type(even) h2{color:var(--g-n2);text-shadow:0 0 12px var(--g-n2);border-bottom-color:var(--g-n2)}
+[data-theme="dark"] .neon-vue .card h2{color:var(--g-n1)!important;text-shadow:0 0 12px var(--g-n1);border-bottom-color:var(--g-n1)}
+[data-theme="dark"] .neon-vue .card:nth-of-type(even) h2{color:var(--g-n2)!important;text-shadow:0 0 12px var(--g-n2);border-bottom-color:var(--g-n2)}
 .neon-vue .kpi{border-width:1.5px 1.5px 1.5px 4px;box-shadow:0 0 20px -4px var(--g-n1)}
 [data-theme="dark"] .neon-vue .kpi .val{text-shadow:0 0 14px currentColor}
 /* Liserés néon des blocs qui ne sont pas des .card : Bilans, Historique, Bingo, Admin. */
-.neon-vue .neon-bloc,.neon-vue .kpi-mini,.neon-vue .kpi-mini-v2,.neon-vue .search-always,.neon-vue .filter-panel-v2,.neon-vue .bingo-card:not(.selected),.neon-vue .admin-section{border:1.5px solid var(--nc,var(--g-n1));box-shadow:0 0 16px -3px var(--nc,var(--g-n1))!important}
+.neon-vue .neon-bloc,.neon-vue .search-always,.neon-vue .filter-panel-v2,.neon-vue .bingo-card:not(.selected),.neon-vue .admin-section{border:1.5px solid var(--nc,var(--g-n1));box-shadow:0 0 16px -3px var(--nc,var(--g-n1))!important}
 .neon-vue .atelier-card-v2{border:1.5px solid var(--c,var(--g-n1));border-left-width:4px;box-shadow:0 0 16px -4px var(--c,var(--g-n1))!important}
 /* Mise en page commune : angles 14 px, intérieur 16 px, un seul style de titre de bloc. */
 .neon-vue .card,.neon-vue .kpi,.neon-vue .neon-bloc,.neon-vue .kpi-mini,.neon-vue .kpi-mini-v2,.neon-vue .search-always,.neon-vue .filter-panel-v2,.neon-vue .conseiller-bar-v2,.neon-vue .alerte-retard-v2,.neon-vue .atelier-card-v2,.neon-vue .admin-section{border-radius:14px!important}
 .neon-vue .card,.neon-vue .admin-section,.neon-vue .atelier-card-v2{padding:16px}
 .neon-vue .card h2,.neon-vue .admin-section h3{font-size:16px!important;font-weight:700!important;color:#1e3a8a}
 [data-theme="dark"] .neon-vue .admin-section h3{color:var(--g-n1)}
+/* Mini-KPI (Agenda, Roadmap, Calendrier, Historique) : même habillage que les tuiles de la Synthèse. */
+.neon-vue .kpi-mini,.neon-vue .kpi-mini-v2,.neon-vue .neon-tuile{background:var(--g-carte)!important;border:1.5px solid var(--g-bord);border-left:4px solid var(--nc,var(--kc,var(--g-n1)));border-radius:14px!important;box-shadow:0 0 20px -4px var(--g-n1)!important}
+[data-theme="dark"] .neon-vue .kpi-mini .v,[data-theme="dark"] .neon-vue .kpi-mini-v2 b,[data-theme="dark"] .neon-vue .neon-tuile .v{filter:brightness(1.6);text-shadow:0 0 14px currentColor}
+[data-theme="dark"] .neon-vue .kpi-mini .l,[data-theme="dark"] .neon-vue .kpi-mini-v2 span,[data-theme="dark"] .neon-vue .kpi-mini-v2 small,[data-theme="dark"] .neon-vue .neon-tuile .l{color:#cbd5e1!important}
+.neon-vue .tuiles-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.neon-vue .tuiles-agenda{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))}
+.neon-vue .tuiles-agenda>*{text-align:left!important;min-width:0}
+.neon-vue .tuiles-agenda .v{font-size:28px!important}
+@media(max-width:600px){.neon-vue .tuiles-4,.neon-vue .tuiles-agenda{grid-template-columns:repeat(2,minmax(0,1fr))}.neon-vue .tuiles-agenda>*:last-child:nth-child(odd){grid-column:1/-1}}
+/* Cases de journée (Agenda, Calendrier) : contour net. */
+.neon-vue .cal-cell,.neon-vue .ag-jour,.neon-vue .ag-case{border:1.5px solid #b6c2d4!important}
+.neon-vue .ag-jour{border-bottom:0!important}
+.neon-vue .ag-case{border-top:0!important}
+.neon-vue .ag-case-pm{border-bottom:1.5px solid #b6c2d4!important;border-top:1.5px solid #b6c2d4!important}
+.neon-vue .cal-cell-empty{border-style:dashed!important}
+[data-theme="dark"] .neon-vue .cal-cell,[data-theme="dark"] .neon-vue .ag-jour,[data-theme="dark"] .neon-vue .ag-case{border-color:#64748b!important}
+[data-theme="dark"] .neon-vue .ag-jour,[data-theme="dark"] .neon-vue .ag-case{background:var(--surface)!important}
+[data-theme="dark"] .neon-vue .ag-num{color:var(--text)!important}
+[data-theme="dark"] .neon-vue .road-periode{background:var(--g-carte)!important}
+[data-theme="dark"] .neon-vue .road-periode>span{color:#cbd5e1!important}
 }
 @media(max-width:600px){.analyse-vue .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.analyse-vue .dashboard-charts{grid-template-columns:minmax(0,1fr)!important}}
 .analyse-note{font-size:12px;line-height:1.6;color:var(--text,#475569);margin:0 0 12px}
@@ -4371,7 +4391,7 @@ function VueCalendrier({entries,onEdit,onDelete,onRefresh,onEntryUpdated,onDupli
     CE('div',{className:'card',style:{marginBottom:12,padding:0,overflow:'hidden'}},
       // Navigation mois + toggle filtres
       CE('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:8,padding:'10px 14px'}},
-        CE('div',{style:{display:'flex',alignItems:'center',gap:8}},
+        CE('div',{style:{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}},
           CE('button',{className:'btn btn-secondary btn-sm',onClick:prevMonth},'‹'),
           CE('div',{style:{fontSize:18,fontWeight:800,color:'var(--text)',minWidth:170,textAlign:'center'}},`${MOIS_LONG[mo]} ${yr}`),
           CE('button',{className:'btn btn-secondary btn-sm',onClick:nextMonth},'›'),
@@ -6053,7 +6073,7 @@ function VueAgendaSemaine({entries,onEdit,onDelete,onDuplicate,canDelete,initCon
       ),
 
       // ── KPIs semaine ──────────────────────────────────────
-      CE('div',{key:firstDay,style:{display:'flex',gap:8,flexWrap:'wrap',marginBottom:14}},
+      CE('div',{key:firstDay,className:'tuiles-agenda',style:{display:'flex',gap:8,flexWrap:'wrap',marginBottom:14}},
         CE('div',{className:'kpi-mini',style:{flex:'1 1 70px',borderLeft:'3px solid #1e3a8a',background:'#f0f4ff',animationDelay:'.00s'}},CE('div',{className:'v',style:{color:'#1e3a8a',fontSize:20}},CE(NombreAnime,{retard:20,valeur:totalW})),CE('div',{className:'l'},'Ateliers')),
         CE('div',{className:'kpi-mini',style:{flex:'1 1 70px',borderLeft:'3px solid #16a34a',background:'#f0fdf4',animationDelay:'.07s'}},CE('div',{className:'v',style:{color:'#166534',fontSize:20}},CE(NombreAnime,{retard:90,valeur:realises})),CE('div',{className:'l'},'Réalisés')),
         CE('div',{className:'kpi-mini',style:{flex:'1 1 70px',borderLeft:'3px solid #2563eb',background:'#eff6ff',animationDelay:'.14s'}},CE('div',{className:'v',style:{color:'#2563eb',fontSize:20}},CE(NombreAnime,{retard:160,valeur:planifies})),CE('div',{className:'l'},'Planifiés')),
@@ -6072,13 +6092,13 @@ function VueAgendaSemaine({entries,onEdit,onDelete,onDuplicate,canDelete,initCon
                 const ferie=joursFeries(d.getFullYear())[dkey];
                 const count=(slots[dkey]?slots[dkey].AM.length+slots[dkey].PM.length:0);
                 const acc=isToday?accentColor:'#6b7280';
-                return CE('th',{key:dkey,style:{
+                return CE('th',{key:dkey,className:'ag-jour',style:{
                   padding:'10px 6px 8px',textAlign:'center',border:'none',
                   background:isToday?accentColor+'15':ferie?'#fef2f2':'#f8fafc',
                   borderRadius:'12px 12px 0 0',fontWeight:400
                 }},
                   CE('div',{style:{fontSize:10,fontWeight:800,textTransform:'uppercase',letterSpacing:'.08em',color:acc}},JOURS[d.getDay()]),
-                  CE('div',{style:{fontSize:26,fontWeight:800,lineHeight:1.1,color:isToday?accentColor:'#1a202c',margin:'2px 0'}},d.getDate()),
+                  CE('div',{className:'ag-num',style:{fontSize:26,fontWeight:800,lineHeight:1.1,color:isToday?accentColor:'#1a202c',margin:'2px 0'}},d.getDate()),
                   CE('div',{style:{fontSize:10,color:'#9ca3af',marginBottom:4}},MOIS[d.getMonth()]),
                   ferie&&CE('div',{style:{fontSize:10,fontWeight:700,color:'#b91c1c',marginBottom:4}},ferie),
                   count>0&&CE('span',{style:{
@@ -6102,7 +6122,7 @@ function VueAgendaSemaine({entries,onEdit,onDelete,onDuplicate,canDelete,initCon
                 const dkey=dk(d);const isToday=dkey===todayStr;
                 const items=slots[dkey]?slots[dkey][slot]:[];
                 const ferie=joursFeries(d.getFullYear())[dkey];
-                return CE('td',{key:dkey+slot,onClick:onNouveau?()=>onNouveau(dkey):undefined,title:onNouveau?'Cliquer pour saisir un atelier le '+fmtDate(dkey):undefined,style:{cursor:onNouveau?'pointer':undefined,
+                return CE('td',{key:dkey+slot,className:'ag-case'+(si===1?' ag-case-pm':''),onClick:onNouveau?()=>onNouveau(dkey):undefined,title:onNouveau?'Cliquer pour saisir un atelier le '+fmtDate(dkey):undefined,style:{cursor:onNouveau?'pointer':undefined,
                   verticalAlign:'top',padding:4,
                   background:isToday
                     ?(slot==='AM'?accentColor+'12':accentColor+'08')
@@ -6644,7 +6664,7 @@ function VueRoadmap({entries,annee,conseillers}){
         background:'#f8fafc',borderRadius:8,padding:'10px 14px',
         ...(dateError?{border:'1px solid #fca5a5'}:{}),
         marginBottom:14
-      },className:'neon-bloc'},
+      },className:'neon-bloc road-periode'},
         CE('span',{style:{fontSize:11,fontWeight:700,color:'#4a5568',whiteSpace:'nowrap'}},'📅 Période'),
         // Raccourcis
         CE('div',{style:{display:'flex',gap:4,flexWrap:'wrap'}},
@@ -6680,18 +6700,18 @@ function VueRoadmap({entries,annee,conseillers}){
       ),
 
       // KPIs
-      CE('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(110px,1fr))',gap:10,marginBottom:14}},
+      CE('div',{style:{display:'grid',gap:10,marginBottom:14},className:'tuiles-4'},
         [
           {label:'Ateliers',value:kpis.total,color:'#1e3a8a'},
           {label:'Réalisés',value:kpis.realises,color:'#16a34a'},
           {label:'Participations',value:aDesParticipationsSaisies(filtered)?kpis.presents:'—',color:'#d97706'},
           {label:'Taux réalisation',value:kpis.taux+'%',color:kpis.taux>=75?'#16a34a':kpis.taux>=50?'#d97706':'#dc2626'},
-        ].map(k=>CE('div',{key:k.label,className:'neon-bloc',style:{
+        ].map(k=>CE('div',{key:k.label,className:'neon-tuile',style:{
           '--nc':k.color,background:'#f8fafc',borderRadius:8,padding:'10px 14px',
           borderLeft:'3px solid '+k.color
         }},
-          CE('div',{style:{fontSize:22,fontWeight:800,color:k.color}},k.value),
-          CE('div',{style:{fontSize:11,color:'#718096',marginTop:2}},k.label)
+          CE('div',{className:'v',style:{fontSize:28,fontWeight:800,color:k.color}},k.value),
+          CE('div',{className:'l',style:{fontSize:11,color:'#718096',marginTop:2}},k.label)
         ))
       ),
 
