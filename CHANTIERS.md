@@ -5,6 +5,7 @@
 (« oui, produis ») après contrôle du thème clair et de l'écran PC 1280x720 (onglets Carte, Logs, Listes, Connexions, Tickets, données fictives).
 
 **Passation — style néon**
+- **Validé par l'utilisateur le 26/12/2026** : nouveau look sur son téléphone (« Tout est bon », déclaré). Parité remise au vert (`437fb2c`). Ce constat remplace le « fluidité sur téléphone » non vérifiée ci-dessous ; Bingo réel et impression en mode sombre restent non confirmés.
 - **Fait** : bloc `.neon-vue` dans `shared.js` ; classe posée sur `main` (`app-main-v2`) dans NEWGEN, sur `.app-main` dans NextStep (mise en page à
   barre latérale, sans `app-main-v2` : la règle de fond vise les deux). 146 tests NEWGEN et 128 tests NextStep ✅ avant push.
 - **Pas vérifié** : Bingo avec données réelles, impression depuis le mode sombre, fluidité sur téléphone, rendu NextStep sur le serveur
