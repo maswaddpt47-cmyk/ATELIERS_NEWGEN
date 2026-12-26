@@ -1,7 +1,7 @@
 # Chantiers en cours — ATELIERS_NEWGEN
 
-État au **26/12/2026**, soir (Paris) — style « néon » **EN PRODUCTION** sur NEWGEN (`main` `6a2cf13`, `shared.js?v=396`, `app.js?v=66`,
-`admin_app.js?v=127`, pages ✅) et NextStep (`main` `e0d643e`, `shared.js?v=373`, `app.js?v=74`, `admin_app.js?v=128`, pages ✅). Accord de l'utilisateur
+État au **26/12/2026**, 21:40 (Paris) — style « néon » **EN PRODUCTION** sur NEWGEN (`main` `128887b`, `shared.js?v=397`, `app.js?v=66`,
+`admin_app.js?v=127`, pages ✅) et NextStep (`main` `c73bc87`, `shared.js?v=374`, `app.js?v=74`, `admin_app.js?v=128`, pages ✅). Accord de l'utilisateur
 (« oui, produis ») après contrôle du thème clair et de l'écran PC 1280x720 (onglets Carte, Logs, Listes, Connexions, Tickets, données fictives).
 
 **Passation — style néon**
@@ -9,6 +9,7 @@
   barre latérale, sans `app-main-v2` : la règle de fond vise les deux). 146 tests NEWGEN et 128 tests NextStep ✅ avant push.
 - **Pas vérifié** : Bingo avec données réelles, impression depuis le mode sombre, fluidité sur téléphone, rendu NextStep sur le serveur
   (pages Pages non ouvertes depuis la session cloud : hôte refusé). L'utilisateur confirme sur ses appareils.
+- **À vérifier (hors dépôt, 26/12/2026)** : `integrite.yml` de PAPPERBOARD (se connecte à Alwaysdata, dernier passage le 21/10) pas relancé depuis la rotation de clés ; secret `ALWAYSDATA_SSH_PASSWORD` d'`ateliers-backups` (3 mois, inutilisé par ses workflows) supprimable ; poste de l'utilisateur : fichiers `cle_backups` à effacer et historique du presse-papiers à vider (déclaré, non vérifié).
 - **Fait aussi** : Nouveauté 43 « Nouveau look » publiée sur les deux sites (NEWGEN `128887b`, `shared.js?v=397` ; NextStep `c73bc87`, `shared.js?v=374`), texte approuvé par l'utilisateur. La branche `sandbox` n'a plus de raison d'avance (elle suit `main`).
 
 ---
