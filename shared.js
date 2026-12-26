@@ -45,6 +45,7 @@ html .app-main-v2.neon-vue{background:var(--g-fond)}
 [data-theme="dark"] .neon-vue .kpi .val{text-shadow:0 0 14px currentColor}
 /* Liserés néon des blocs qui ne sont pas des .card : Bilans, Historique, Bingo, Admin. */
 .neon-vue .neon-bloc,.neon-vue .kpi-mini,.neon-vue .kpi-mini-v2,.neon-vue .search-always,.neon-vue .filter-panel-v2,.neon-vue .bingo-card:not(.selected),.neon-vue .admin-section{border:1.5px solid var(--nc,var(--g-n1));box-shadow:0 0 16px -3px var(--nc,var(--g-n1))!important}
+.neon-vue .atelier-card-v2{border:1.5px solid var(--c,var(--g-n1));border-left-width:4px;box-shadow:0 0 16px -4px var(--c,var(--g-n1))!important}
 }
 @media(max-width:600px){.analyse-vue .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.analyse-vue .dashboard-charts{grid-template-columns:minmax(0,1fr)!important}}
 .analyse-note{font-size:12px;line-height:1.6;color:var(--text,#475569);margin:0 0 12px}
@@ -2585,7 +2586,7 @@ function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefi
 
   // ── Statut pills ─────────────────────────────────────────
   const SDOTS={'Planifié':'#3b82f6','Réalisé':'#22c55e','Annulé':'#ef4444','Reporté':'#f59e0b','Non réalisé':'#94a3b8'};
-  const statutPills=CE('div',{style:secStyle},
+  const statutPills=CE('div',{className:'neon-bloc',style:secStyle},
     Lbl({t:'Statut *',err:!!errors.statut}),
     errors.statut&&CE('span',{style:{color:'#e53e3e',fontSize:11,fontWeight:600,display:'block',marginBottom:6}},errors.statut),
     CE('div',{style:{display:'flex',flexWrap:'wrap',gap:8}},
@@ -2732,7 +2733,7 @@ function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefi
       // Statut pills
       statutPills,
       // Date / Horaire / Durée (AM/PM calculé d'après l'horaire, AG-018)
-      CE('div',{style:secStyle},
+      CE('div',{className:'neon-bloc',style:secStyle},
         CE('div',{className:'sf-ligne-date',style:{display:'grid',gridTemplateColumns:'1fr 1fr 100px',gap:12}},
           CE('div',null,
             Lbl({t:'Date *',err:!!errors.date}),
@@ -2754,15 +2755,15 @@ function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefi
         )
       ),
       // Champs communs
-      CE('div',{style:secStyle},champsCommuns(form,set,errors,entries,[form.date])),
+      CE('div',{className:'neon-bloc',style:secStyle},champsCommuns(form,set,errors,entries,[form.date])),
       // Thématique
-      CE('div',{style:secStyle},
+      CE('div',{className:'neon-bloc',style:secStyle},
         Lbl({t:'Thématique *',err:!!errors.thematique}),
         CE(ComboThematique,{value:form.thematique,onChange:v=>set('thematique',v),entries:entries,hasError:!!errors.thematique}),
         errors.thematique&&CE('span',{style:{color:'#e53e3e',fontSize:11,fontWeight:600}},errors.thematique)
       ),
       // Inscrits / Présents
-      CE('div',{style:secStyle},
+      CE('div',{className:'neon-bloc',style:secStyle},
         CE('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}},
           CE('div',null,
             Lbl({t:'Inscrits *',err:!!errors.inscrits}),
@@ -2791,9 +2792,9 @@ function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefi
         '🔄 ',lotRows.length,' atelier(s) à créer — tous "Planifié"'
       ),
       // Champs communs
-      CE('div',{style:secStyle},champsCommuns(lotForm,setLot,lotErrors,entries,lotRows.map(r=>r.date))),
+      CE('div',{className:'neon-bloc',style:secStyle},champsCommuns(lotForm,setLot,lotErrors,entries,lotRows.map(r=>r.date))),
       // Tableau des dates
-      CE('div',{style:secStyle},
+      CE('div',{className:'neon-bloc',style:secStyle},
         CE('div',{style:{fontSize:13,fontWeight:700,color:ac,marginBottom:12}},'📅 Dates du cycle'),
         CE(ImportOutlook,{key:'import-'+revisionSaisie,onPreparation:()=>setPreparatifsCycle(true),entries,ac,acLight,onImporter:importerOutlook,ouvertInit:importOuvert}),
         CE(PeriodiciteCycle,{key:'periodicite-'+revisionSaisie,onPreparation:()=>setPreparatifsCycle(true),entries,ac,acLight,onGenerer:genererLignes}),
@@ -6636,9 +6637,9 @@ function VueRoadmap({entries,annee,conseillers}){
       CE('div',{style:{
         display:'flex',gap:10,alignItems:'center',flexWrap:'wrap',
         background:'#f8fafc',borderRadius:8,padding:'10px 14px',
-        border:'1px solid '+(dateError?'#fca5a5':'#e2e8f0'),
+        ...(dateError?{border:'1px solid #fca5a5'}:{}),
         marginBottom:14
-      }},
+      },className:'neon-bloc'},
         CE('span',{style:{fontSize:11,fontWeight:700,color:'#4a5568',whiteSpace:'nowrap'}},'📅 Période'),
         // Raccourcis
         CE('div',{style:{display:'flex',gap:4,flexWrap:'wrap'}},
@@ -6680,8 +6681,8 @@ function VueRoadmap({entries,annee,conseillers}){
           {label:'Réalisés',value:kpis.realises,color:'#16a34a'},
           {label:'Participations',value:aDesParticipationsSaisies(filtered)?kpis.presents:'—',color:'#d97706'},
           {label:'Taux réalisation',value:kpis.taux+'%',color:kpis.taux>=75?'#16a34a':kpis.taux>=50?'#d97706':'#dc2626'},
-        ].map(k=>CE('div',{key:k.label,style:{
-          background:'#f8fafc',borderRadius:8,padding:'10px 14px',
+        ].map(k=>CE('div',{key:k.label,className:'neon-bloc',style:{
+          '--nc':k.color,background:'#f8fafc',borderRadius:8,padding:'10px 14px',
           borderLeft:'3px solid '+k.color
         }},
           CE('div',{style:{fontSize:22,fontWeight:800,color:k.color}},k.value),
