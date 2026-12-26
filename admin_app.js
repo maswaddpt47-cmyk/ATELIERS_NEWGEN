@@ -246,6 +246,11 @@ function App(){
     statuts:[...STATUTS_DEFAULT],conseillers:[...CONSEILLERS_DEFAULT],
     publics:[...PUBLICS_DEFAULT],materiels:[...MATERIELS_DEFAULT],structures:[]
   });
+  // Superviseurs : ils pilotent, ils n'animent pas — hors des vues d'activité des conums (demande de l'utilisateur, 08/12/2026).
+  const[superviseurs,setSuperviseurs]=React.useState([]);
+  const conseillersActivite=React.useMemo(()=>(lists.conseillers||[]).filter(c=>!superviseurs.includes(c)),[lists.conseillers,superviseurs]);
+  // Les ateliers d'un superviseur sont écartés des vues d'activité (Roadmap, Planning, Dashboard) : décision AG-079 du 08/12/2026, retest du 09/12.
+  const entriesActivite=React.useMemo(()=>superviseurs.length?entries.filter(e=>!superviseurs.includes(e.conseiller)):entries,[entries,superviseurs]);
   // Chargé avant l'auth pour alimenter le dropdown de login
   const[loginConseillers,setLoginConseillers]=React.useState(CONSEILLERS_DEFAULT);
   const[apiIndispo,setApiIndispo]=React.useState(false); // getComptes injoignable (API coupée : erreur réseau côté navigateur, sans code HTTP)
@@ -409,7 +414,7 @@ const LOGS_KEY = lsKey('adm_logs');
       if(data.lists){
         const l=data.lists;
         const nl={statuts:Array.isArray(l.statuts)?l.statuts:[...STATUTS_DEFAULT],conseillers:Array.isArray(l.conseillers)?l.conseillers:[...CONSEILLERS_DEFAULT],publics:Array.isArray(l.publics)?l.publics:[...PUBLICS_DEFAULT],materiels:Array.isArray(l.materiels)?l.materiels:[...MATERIELS_DEFAULT],structures:Array.isArray(l.structures)?l.structures:[]};
-        setLists(nl);STATUTS=[...nl.statuts];CONSEILLERS=[...nl.conseillers];PUBLICS=[...nl.publics];MATERIELS=[...nl.materiels];STRUCTURES=[...nl.structures];
+        if(Array.isArray(data.superviseurs))setSuperviseurs(data.superviseurs);setLists(nl);STATUTS=[...nl.statuts];CONSEILLERS=[...nl.conseillers];PUBLICS=[...nl.publics];MATERIELS=[...nl.materiels];STRUCTURES=[...nl.structures];
         addLog('Listes synchronisées','ok');
       }
       if(data.conseiller_colors){applyColors(data.conseiller_colors);}
@@ -527,7 +532,28 @@ const LOGS_KEY = lsKey('adm_logs');
   },[entries]);
 
   const[role,setRole]=React.useState('');
-  const veilleKo=etatVeille(useVeille(auth&&(role==='admin'||role==='superviseur')))===false;
+  // Arrivée depuis la page de connexion unique (AG-079) : la session ouverte dans l'onglet est reprise, mais le droit
+  // Admin est confirmé par l'API (getComptes rend le rôle des comptes aux seuls accès Admin) avant d'afficher quoi que ce soit.
+  const[arrivee,setArrivee]=React.useState(()=>{try{return sessionStorage.getItem('gs_vers_admin')==='1'&&!!window.authToken.get();}catch(_){return false;}});
+  React.useEffect(()=>{
+    if(!arrivee)return;
+    try{sessionStorage.removeItem('gs_vers_admin');}catch(_){}
+    let annule=false;
+    const nom=sessionStorage.getItem('gs_moi')||'',r=window.authToken.getRole();
+    const refus=()=>{if(annule)return;window.authToken.clear();setArrivee(false);};
+    apiFetch('getComptes',{source:'admin'}).then(res=>{
+      if(annule)return;
+      const ok=res&&res.ok&&Array.isArray(res.comptes)&&res.comptes.some(c=>c&&c.role)&&(r==='admin'||r==='superviseur');
+      if(!ok){refus();return;}
+      touchSession();setAuth(true);setRole(r);
+      const key=r==='superviseur'?'admin':nom;
+      if(nom){localStorage.setItem(lsKey('adm_conseiller'),key);setAdminConseiller(key);}
+      setArrivee(false);
+    }).catch(refus);
+    return()=>{annule=true;};
+  },[]);
+  const veilleKo=etatVeille(useVeille(auth&&role==='admin'))===false;
+  if(arrivee)return CE('div',{className:'login-wrap'},CE('div',{className:'login-card'},CE(AttenteGAS,{titre:'Ouverture de l\'Admin…'})));
   if(jetonReinit)return CE('div',{className:'login-wrap'},CE('div',{className:'login-card'},CE(VueReinitMotDePasse,{jeton:jetonReinit,onFini:()=>setJetonReinit(null)})));
   if(!auth)return CE(AdminLogin,{onLogin:(r,nom)=>{setAuth(true);setRole(r||'user');const key=r==='superviseur'?'admin':nom;if(nom){localStorage.setItem(lsKey('adm_conseiller'),key);setAdminConseiller(key);}},savedName:adminConseiller,onResetProfil:()=>{localStorage.removeItem(lsKey('adm_conseiller'));setAdminConseiller('');},conseillers:loginConseillers,indispo:apiIndispo})
 
@@ -591,6 +617,7 @@ const LOGS_KEY = lsKey('adm_logs');
           title:'Changer d\'identité',
           onClick:()=>{if(controleSaisie.current&&!controleSaisie.current.confirmerSortie())return;localStorage.removeItem(lsKey('adm_conseiller'));setAdminConseiller('');}
         },CE('span',{className:'topbar-ico-tel'},'👤'),CE('span',{className:'topbar-lbl'},'Changer')),
+        CE('a',{href:'index.html',className:'topbar-changer-btn',title:'Ouvrir mon espace conseiller (Index), sans nouvelle connexion',style:{textDecoration:'none'}},CE('span',{className:'topbar-ico-tel'},'🏠'),CE('span',{className:'topbar-lbl'},'Espace conseiller')),
         CE('button',{
           className:'topbar-changer-btn',
           title:'Déconnexion',
@@ -607,19 +634,19 @@ const LOGS_KEY = lsKey('adm_logs');
       !loading&&!error&&CE('div',{key:view,className:'view-anim'},
         view==='historique'&&CE(VueHistorique,{key:'hist_'+adminConseiller,onOuvrirGestionOrdi:d=>{setDateGestionOrdi(d||null);setView('gestion_ordi');},entries,onEdit:handleEdit,onDelete:handleDelete,onRefresh:()=>loadData(),onEntryUpdated:appliquerEntree,onDuplicate:handleDuplicate,canDelete:true,initConseiller:adminConseiller&&adminConseiller!=='admin'?adminConseiller:null,onResetConseiller:()=>{},onChangeConseiller:(c)=>{const nom=c==='Tous'?'admin':c;localStorage.setItem(lsKey('adm_conseiller'),nom);setAdminConseiller(nom);}}),
         view==='agenda'&&CE(VueAgendaSemaine,{onNouveau:handleNouveauLe,key:'agenda_'+adminConseiller,entries,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true,initConseiller:adminConseiller&&adminConseiller!=='admin'?adminConseiller:null,accentColor}),
-        view==='planning'&&CE(VuePlanning,{annees:annee,onCycle:handleCycleCreneaux,onNouveau:handleNouveauLe,entries,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true,accentColor,conseillers:lists.conseillers}),
+        view==='planning'&&CE(VuePlanning,{annees:annee,onCycle:handleCycleCreneaux,onNouveau:handleNouveauLe,entries:entriesActivite,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true,accentColor,conseillers:conseillersActivite}),
         view==='calendrier'&&CE(VueCalendrier,{onNouveau:handleNouveauLe,onImportICS:handleImportICS,key:'cal_'+adminConseiller,entries,onEdit:handleEdit,onDelete:handleDelete,onRefresh:()=>loadData(),onEntryUpdated:appliquerEntree,onDuplicate:handleDuplicate,canDelete:true,initConseiller:adminConseiller&&adminConseiller!=='admin'?adminConseiller:null,onResetConseiller:()=>{},onChangeConseiller:(c)=>{const nom=c==='Tous'?'admin':c;localStorage.setItem(lsKey('adm_conseiller'),nom);setAdminConseiller(nom);}}),
-        view==='dashboard'&&CE(VueDashboardTabs,{entries,anneesChargees:annee,conseillers:lists.conseillers}),
+        view==='dashboard'&&CE(VueDashboardTabs,{entries:entriesActivite,anneesChargees:annee,conseillers:conseillersActivite}),
         view==='carte'&&CE(VueCarte,{entries,active:view==='carte'}),
-        view==='roadmap'&&CE(VueRoadmap,{entries,annee:anneeReference(annee),conseillers:lists.conseillers}),
+        view==='roadmap'&&CE(VueRoadmap,{entries:entriesActivite,annee:anneeReference(annee),conseillers:conseillersActivite}),
         view==='bingo'&&CE(VueBingo,{entries}),
         view==='nouveautes'&&CE(VueNouveautes,{onVu:marquerNouveautes}),
         view==='anomalies'&&CE(VueAnomalies,{entries,onEdit:handleEdit,communes:window.COMMUNES_47_CACHE||[],apiFetch,showToast,addLog}),
         view==='gestion_ordi'&&CE(VueGestionOrdi,{key:'go_'+(dateGestionOrdi||''),dateInitiale:dateGestionOrdi,entries,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true}),
         view==='admin'&&role==='admin'&&CE(VueAdmin,{entries,onRefresh:()=>loadData(),addLog,conseillersList:lists.conseillers,onSaveColors:(c)=>{applyColors(c);},annee:anneeReference(annee),adminConseiller,initialVisibility:cachedVisibility}),
-        view==='logs_connexion'&&(role==='admin'||role==='superviseur')&&CE(VueConnexions,null),
-          view==='corbeille'&&(role==='admin'||role==='superviseur')&&CE(VueCorbeille,{peutPurger:true}),
-          view==='sauvegardes'&&(role==='admin'||role==='superviseur')&&CE(VueSauvegardes,null),
+        view==='logs_connexion'&&role==='admin'&&CE(VueConnexions,null),
+          view==='corbeille'&&(role==='admin'||role==='superviseur')&&CE(VueCorbeille,{peutPurger:role==='admin'}),
+          view==='sauvegardes'&&role==='admin'&&CE(VueSauvegardes,null),
           view==='tickets'&&(role==='admin'||role==='superviseur')&&CE(VueTickets,{admin:true,onglets:Object.values(VIEW_META).map(m=>m.label)}),
           view==='logs'&&CE('div',{className:'card'},
             CE('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14,flexWrap:'wrap',gap:8}},
@@ -684,7 +711,7 @@ const LOGS_KEY = lsKey('adm_logs');
     ),
 
     // Modale listes
-    showListes&&CE(VueListes,{
+    showListes&&role==='admin'&&CE(VueListes,{
       lists,
       onSave:handleSaveLists,
       onClose:()=>setShowListes(false),
@@ -734,7 +761,7 @@ const LOGS_KEY = lsKey('adm_logs');
         role==='admin'&&navBtn('admin',
           CE('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},CE('circle',{cx:12,cy:12,r:3}),CE('path',{d:'M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14'})),
           'Admin'),
-        CE('button',{
+        role==='admin'&&CE('button',{
           className:'bnav-btn'+(showListes?' active':''),
           onClick:()=>setShowListes(true),
           'aria-label':'Listes'
@@ -747,11 +774,11 @@ const LOGS_KEY = lsKey('adm_logs');
           ),
           CE('span',{className:'bnav-lbl'},'Listes')
         ),
-        (role==='admin'||role==='superviseur')&&navBtn('logs_connexion',
+        role==='admin'&&navBtn('logs_connexion',
           CE('svg',{width:20,height:20,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},CE('rect',{x:3,y:11,width:18,height:11,rx:2}),CE('path',{d:'M7 11V7a5 5 0 0 1 10 0v4'})),
           'Connexions'),
         (role==='admin'||role==='superviseur')&&navBtn('corbeille',CE('span',{style:{fontSize:18,lineHeight:1}},'🗑️'),'Corbeille'),
-        (role==='admin'||role==='superviseur')&&CE('div',{key:'sauvegardes',style:{position:'relative',display:'flex'}},navBtn('sauvegardes',CE('span',{style:{fontSize:18,lineHeight:1}},'💾'),'Sauvegardes'),veilleKo&&CE(PastilleAlerte,{titre:'Surveillance du serveur interrompue'})),
+        role==='admin'&&CE('div',{key:'sauvegardes',style:{position:'relative',display:'flex'}},navBtn('sauvegardes',CE('span',{style:{fontSize:18,lineHeight:1}},'💾'),'Sauvegardes'),veilleKo&&CE(PastilleAlerte,{titre:'Surveillance du serveur interrompue'})),
         (role==='admin'||role==='superviseur')&&CE('div',{key:'tickets',style:{position:'relative',display:'flex'}},navBtn('tickets',CE('span',{style:{fontSize:18,lineHeight:1}},'🎫'),'Tickets'),CE(PastilleNouveautes,{nb:nbTickets,libelle:'nouveau(x) ticket(s)'}))
       )
     ),
@@ -1277,7 +1304,7 @@ function VueAdminV10({entries,onRefresh,addLog,conseillersList,onSaveColors,anne
   function addTlLog(msg,type='info'){setTlLogs(l=>[...l,{msg,type,t:new Date().toLocaleTimeString('fr-FR')}]);}
   function changeMoisDeb(v){localStorage.setItem(lsKey('cal_moisDeb'),v);setMoisDeb(v);setLastExport(null);}
   function changeMoisFin(v){localStorage.setItem(lsKey('cal_moisFin'),v);setMoisFin(v);setLastExport(null);}
-  const VIS_ITEMS=[{key:'saisie',label:'✏️ Saisie',sub:'Formulaire de saisie'},{key:'historique',label:'📋 Historique',sub:'Liste des ateliers'},{key:'planning',label:'📊 Planning',sub:'Frise de la semaine par conseiller'},{key:'agenda',label:'🗓️ Agenda',sub:'Planning hebdo AM/PM'},{key:'calendrier',label:'📅 Calendrier',sub:'Vue calendrier mensuelle'},{key:'dashboard',label:'📊 Dashboard',sub:'Synthèse · Graphiques · Territoire'},{key:'carte',label:'🗺️ Carte',sub:'Carte des communes'},{key:'bingo',label:'🎯 Bingo',sub:'Vue par commune'},{key:'roadmap',label:'🛣️ Roadmap',sub:'Timeline & densité'},{key:'gestion_ordi',label:'🖥️ Gestion ordi',sub:'Conflits Classe mobile & stock ordinateurs'},{key:'anomalies',label:'⚠️ Anomalies',sub:'Champs manquants & communes invalides'},{key:'bilans',label:'📝 Mes bilans',sub:'Avis par atelier, bilan mensuel et trimestriel de ses propres ateliers'},{key:'corbeille',label:'🗑️ Corbeille',sub:'Ateliers supprimés depuis moins de 30 jours : consulter et restaurer'}];
+  const VIS_ITEMS=[{key:'saisie',label:'✏️ Saisie',sub:'Formulaire de saisie'},{key:'historique',label:'📋 Historique',sub:'Liste des ateliers'},{key:'planning',label:'📊 Planning',sub:'Frise de la semaine par conseiller'},{key:'agenda',label:'🗓️ Agenda',sub:'Planning hebdo AM/PM'},{key:'calendrier',label:'📅 Calendrier',sub:'Vue calendrier mensuelle'},{key:'dashboard',label:'📊 Dashboard',sub:'Synthèse · Graphiques · Territoire'},{key:'carte',label:'🗺️ Carte',sub:'Carte des communes'},{key:'bingo',label:'🎯 Bingo',sub:'Vue par commune'},{key:'roadmap',label:'🛣️ Roadmap',sub:'Timeline & densité'},{key:'gestion_ordi',label:'🖥️ Gestion ordi',sub:'Conflits Classe mobile & stock ordinateurs'},{key:'anomalies',label:'⚠️ Anomalies',sub:'Champs manquants & communes invalides'},{key:'bilans',label:'📝 Mes bilans',sub:'Avis par atelier, bilan mensuel et trimestriel de ses propres ateliers'},{key:'corbeille',label:'🗑️ Corbeille',sub:'Ateliers supprimés depuis moins de 30 jours : consulter et restaurer'},{key:'collegues',label:'👥 Collègues',sub:'Suivi des collègues accompagnés : fiches et rattachement aux ateliers'}];
 
   React.useEffect(()=>{if(initialVisibility)return;apiFetch('getVisibility').then(res=>{if(res.ok)setVisibility(visibiliteEffective(res.visibility));}).catch(()=>{});},[]);
   React.useEffect(()=>{setColorDraft(d=>{const draft={...CONSEILLER_COLORS,...d};(conseillersList||[]).forEach(c=>{if(!draft[c])draft[c]='#6B7280';});return draft;});},[conseillersList]);

@@ -99,7 +99,7 @@ verifier($r['maintenance'] === false && $r['maintenance_msg'] === '', 'getCompte
 $db->exec('USE ateliers_test_api');
 $roleAvant = $db->query("SELECT role FROM comptes WHERE conseiller = 'Conseiller Test'")->fetchColumn();
 $db->exec("UPDATE comptes SET role = 'superviseur' WHERE conseiller = 'Conseiller Test'");
-verifier(!in_array('Conseiller Test', array_column(appel(['action' => 'getComptes'])['comptes'], 'conseiller'), true), 'getComptes Index : sans les superviseurs');
+verifier(in_array('Conseiller Test', array_column(appel(['action' => 'getComptes'])['comptes'], 'conseiller'), true), 'getComptes Index : superviseurs listés (page de connexion unique, AG-079)');
 verifier(in_array('Conseiller Test', array_column(appel(['action' => 'getComptes', 'source' => 'admin'])['comptes'], 'conseiller'), true), 'getComptes page Admin : superviseur présent');
 $db->exec('USE ateliers_test_api');
 $db->prepare('UPDATE comptes SET role = ? WHERE conseiller = ?')->execute([$roleAvant, 'Conseiller Test']);
@@ -146,6 +146,65 @@ $db->exec('USE ateliers_test_api');
 verifier((int) $db->query("SELECT COUNT(*) FROM sessions WHERE jeton_hash = '" . hash('sha256', $admin['token']) . "'")->fetchColumn() === 1, '[RGPD-05] seule l\'empreinte du jeton est en base');
 $user = appel(['action' => 'checkPassword'], ['conseiller' => 'Nouveau Venu', 'password' => 'ancien-en-clair']);
 verifier($user['ok'] === true && ($user['doit_changer'] ?? false) === true, 'ancien mot de passe en clair : connexion, avec doit_changer');
+// Page de connexion unique (AG-079) : destination décidée par le serveur d'après le rôle ET l'interrupteur « accès Admin ».
+verifier(($admin['destination'] ?? '') === 'admin' && ($user['destination'] ?? '') === 'index', 'destination : admin actif → admin, conseiller → index');
+$db->exec("UPDATE comptes SET actif = 0 WHERE conseiller = 'Conseiller Test'");
+$coupe = appel(['action' => 'checkPassword'], ['conseiller' => 'Conseiller Test', 'password' => 'Secret-Test-47!', 'source' => 'index.html']);
+$db->exec("UPDATE comptes SET actif = 1 WHERE conseiller = 'Conseiller Test'");
+verifier(($coupe['ok'] ?? false) === true && ($coupe['destination'] ?? '') === 'index', 'destination : admin dont l\'interrupteur est coupé → index');
+$db->exec("UPDATE comptes SET role = 'superviseur' WHERE conseiller = 'Conseiller Test'");
+$sup = appel(['action' => 'checkPassword'], ['conseiller' => 'Conseiller Test', 'password' => 'Secret-Test-47!', 'source' => 'index.html']);
+$db->exec("UPDATE comptes SET role = 'admin' WHERE conseiller = 'Conseiller Test'");
+verifier(($sup['ok'] ?? false) === true && ($sup['destination'] ?? '') === 'admin', 'destination : superviseur à accès Admin → admin');
+// Listes, comptes et adresses : réservés à l'admin ; le superviseur est refusé côté serveur (08/12/2026).
+$S = ['token' => $sup['token']];
+foreach ([['saveLists', ['lists' => json_encode(['statuts' => ['X'], 'conseillers' => ['Conseiller Test']])]], ['saveCompte', ['conseiller' => 'Nouveau Venu', 'role' => 'admin']], ['saveEmails', ['emails' => '{}']], ['etatSauvegardes', []], ['copieMaintenant', []], ['getLogs', []], ['tsStats', []], ['purgerCorbeille', ['ids' => '["x"]']]] as [$act, $par]) {
+    $r = appel(['action' => $act], $S + $par);
+    verifier(($r['ok'] ?? null) === false && str_contains($r['error'] ?? '', 'réservé à l\'administrateur'), "superviseur : $act refusé par le serveur");
+}
+verifier(($db->query("SELECT role FROM comptes WHERE conseiller = 'Nouveau Venu'")->fetchColumn()) === 'user', 'superviseur : aucun rôle modifié');
+$r = appel(['action' => 'restaurerCorbeille'], $S + ['_id' => 'inexistant']);
+verifier(!str_contains($r['error'] ?? '', 'réservé à l\'administrateur'), 'superviseur : la restauration de la Corbeille reste permise');
+// Chemins génériques d'écriture de Listes (retest Codex du 09/12/2026) : setConfig/saveConfig écrivent n'importe quelle clé ;
+// le superviseur est refusé sur toutes les clés de Listes, l'admin passe, une clé hors Listes reste permise au superviseur.
+$cfgLu = fn($k) => $db->query("SELECT valeur FROM config WHERE cle = " . $db->quote($k))->fetchColumn();
+foreach (['setConfig', 'saveConfig'] as $act) {
+    foreach (['list_conseillers', 'lists', 'emails', 'rappels_actifs', 'rappels_fiches', 'materiels_caches'] as $cle) {
+        $avant = $cfgLu($cle);
+        $r = appel(['action' => $act], $S + ['key' => $cle, 'value' => 'PIRATE']);
+        verifier(($r['ok'] ?? null) === false && str_contains($r['error'] ?? '', 'réservé à l\'administrateur') && $cfgLu($cle) === $avant, "superviseur : $act sur « $cle » refusé et valeur inchangée");
+    }
+}
+// Variantes de clé équivalentes pour MySQL (collation utf8mb4_unicode_ci : casse, accents, espace final, caractère ignorable) :
+// elles écrasaient la ligne réservée alors que la clé canonique était refusée (retest Codex du 09/12/2026, 2e défaut).
+$canon = ['list_conseillers', 'list_statuts', 'lists', 'emails', 'rappels_actifs', 'rappels_fiches', 'materiels_caches'];
+$ajoutes = [];
+foreach ($canon as $c) if ($cfgLu($c) === false) { $db->prepare('INSERT INTO config (cle, valeur) VALUES (?, ?)')->execute([$c, 'ORIGINE']); $ajoutes[] = $c; }
+$nbLignes = (int) $db->query('SELECT COUNT(*) FROM config')->fetchColumn();
+$variantes = [];
+foreach ($canon as $c) {
+    $variantes[] = strtoupper($c); $variantes[] = ucfirst($c); $variantes[] = $c . ' '; $variantes[] = $c . "\u{200B}";
+    $variantes[] = strtr($c, ['e' => 'é', 'a' => 'à']); $variantes[] = ' ' . $c; $variantes[] = strtoupper($c) . "\t";
+}
+$equivMysql = 0;   // garde : au moins une variante est bien « la même clé » pour la base, sinon le test ne prouverait rien
+foreach ($variantes as $v) if ((int) $db->query('SELECT COUNT(*) FROM config WHERE cle = ' . $db->quote($v))->fetchColumn() > 0) $equivMysql++;
+verifier($equivMysql >= 10, "variantes de clé : $equivMysql équivalentes pour la collation de la base (garde du test)");
+$avantCfg = $db->query('SELECT cle, valeur FROM config ORDER BY cle')->fetchAll(PDO::FETCH_KEY_PAIR);
+$tokens = ['superviseur' => $S['token'], 'conseiller' => $user['token']];
+foreach ($tokens as $qui => $tk) foreach (['setConfig', 'saveConfig'] as $act) {
+    $acceptees = 0;
+    foreach ($variantes as $v) { $r = appel(['action' => $act], ['token' => $tk, 'key' => $v, 'value' => 'PIRATE']); if (($r['ok'] ?? null) === true) $acceptees++; }
+    verifier($acceptees === 0, "$qui : $act refuse les variantes de clés réservées ($acceptees acceptée(s))");
+}
+verifier($db->query('SELECT cle, valeur FROM config ORDER BY cle')->fetchAll(PDO::FETCH_KEY_PAIR) === $avantCfg && (int) $db->query('SELECT COUNT(*) FROM config')->fetchColumn() === $nbLignes, 'variantes de clés : configuration strictement inchangée');
+foreach ($ajoutes as $c) $db->prepare('DELETE FROM config WHERE cle = ?')->execute([$c]);
+$msgAvant = $cfgLu('maintenance_msg');
+$r = appel(['action' => 'setConfig'], $S + ['key' => 'maintenance_msg', 'value' => 'Msg superviseur']);
+verifier(($r['ok'] ?? null) === true && $cfgLu('maintenance_msg') === 'Msg superviseur', 'superviseur : setConfig hors Listes reste permis');
+$db->prepare("REPLACE INTO config (cle, valeur) VALUES ('maintenance_msg', ?)")->execute([$msgAvant === false ? '' : $msgAvant]);
+$r = appel(['action' => 'setConfig'], ['token' => $admin['token'], 'key' => 'rappels_fiches', 'value' => 'false']);
+verifier(($r['ok'] ?? null) === true, 'admin : setConfig sur une clé de Listes permis');
+$db->exec("DELETE FROM config WHERE cle = 'rappels_fiches'");
 
 for ($i = 0; $i < 5; $i++) appel(['action' => 'checkPassword'], ['conseiller' => 'Nouveau Venu', 'password' => 'faux']);
 $r = appel(['action' => 'checkPassword'], ['conseiller' => 'Nouveau Venu', 'password' => 'ancien-en-clair']);
@@ -176,7 +235,7 @@ $r = appel(['action' => 'getAll', 'year' => '2026', 'token' => $admin['token']])
 verifier(($r['ok'] ?? null) === false, 'jeton dans l\'URL : refusé');
 $r = appel(['action' => 'getAll', 'year' => '2026'], ['token' => $user['token']]);
 verifier($r['ok'] === true, 'jeton dans le corps : accepté');
-verifier(array_keys($r) === ['ok', 'entries', 'lists', 'visibility', 'conseiller_colors', 'stockOrdinateurs', 'materielsCaches', 'conseillers_inactifs', 'rappelsFiches', 'vacances', 'tickets', 'lu'], 'clés de la réponse conseiller = GAS NEWGEN sans emails : ' . implode(',', array_keys($r)));
+verifier(array_keys($r) === ['ok', 'entries', 'lists', 'visibility', 'conseiller_colors', 'stockOrdinateurs', 'materielsCaches', 'conseillers_inactifs', 'superviseurs', 'rappelsFiches', 'vacances', 'tickets', 'lu'], 'clés de la réponse conseiller = GAS NEWGEN sans emails : ' . implode(',', array_keys($r)));
 // RGPD (25/09/2026) : les adresses mail ne vont qu'à l'Admin.
 verifier(!str_contains(json_encode($r), 'nouveau.venu@example.org'), '[RGPD-15] getAll conseiller : aucune adresse mail');
 $ra = appel(['action' => 'getAll', 'year' => '2026'], ['token' => $admin['token']]);
@@ -340,6 +399,14 @@ $refus = array_map(fn($x) => $lien($x)['ok'] ?? null, [
     ['_id' => 'entry_1', 'op' => 'remplacer', 'url' => $lienOk['url']],
     ['_id' => 'absent', 'op' => 'ajouter', 'titre' => 'x', 'url' => 'https://partage.lotetgaronne.fr/s/z']]);
 verifier($refus === array_fill(0, 7, false) && $lire('entry_1')['liens'] === [$lienOk], 'liens : autre site, http, identifiants, titre trop long, opération ou atelier inconnus refusés — ' . json_encode($refus));
+// Mentimeter (09/12/2026) : accepté, ses sosies refusés ; retiré aussitôt pour ne pas changer les comptes qui suivent.
+$menti = 'https://www.mentimeter.com/app/presentation/abc123';
+$rm = $lien(['_id' => 'entry_1', 'op' => 'ajouter', 'titre' => 'Menti', 'url' => $menti]);
+$vu = in_array($menti, array_column($lire('entry_1')['liens'], 'url'), true);
+$lien(['_id' => 'entry_1', 'op' => 'retirer', 'url' => $menti]);
+$sosies = array_map(fn($u) => $lien(['_id' => 'entry_1', 'op' => 'ajouter', 'titre' => 'x', 'url' => $u])['ok'] ?? null,
+    ['https://www.mentimeter.com.evil.com/a', 'http://www.mentimeter.com/a', 'https://evil.com/www.mentimeter.com']);
+verifier(($rm['ok'] ?? null) === true && $vu && $sosies === [false, false, false] && $lire('entry_1')['liens'] === [$lienOk], 'liens : Mentimeter accepté, sosies refusés, état rétabli');
 $rp = $lien(['_id' => 'entry_1', 'op' => 'ajouter', 'titre' => 'x', 'url' => 'https://partage.lotetgaronne.fr/public.php/dav/files/abc/?accept=zip&files=a.pdf']);
 $rp2 = $lien(['_id' => 'entry_1', 'op' => 'ajouter', 'titre' => 'x', 'url' => 'https://partage.lotetgaronne.fr/%70ublic.php/dav/files/abc']);
 verifier(($rp['ok'] ?? null) === false && str_contains($rp['error'] ?? '', 'lien interne du fichier') && ($rp2['ok'] ?? null) === false
@@ -521,9 +588,23 @@ verifier($db->query("SELECT COUNT(*) FROM avis WHERE atelier_id = '{$idsLongs[0]
 verifier((appel(['action' => 'purgerCorbeille'], $A + ['ids' => json_encode(array_map('strval', range(1, 201)))])['ok'] ?? true) === false, 'suppression définitive : 200 ateliers au plus par envoi');
 verifier((appel(['action' => 'purgerCorbeille'], $A + ['_id' => 'pur'])['ok'] ?? true) === false, 'suppression définitive : l\'ancien format « _id » séparé par des virgules est refusé');
 $db->exec("DELETE FROM ateliers_corbeille WHERE id = 'pur'");
+$comptesAvant = $db->query("SELECT * FROM comptes WHERE role = 'user'")->fetchAll(PDO::FETCH_ASSOC);
+$sessionsAvant = $db->query('SELECT * FROM sessions')->fetchAll(PDO::FETCH_ASSOC);   // saveLists supprime désormais les comptes absents de la liste : rétablis plus bas pour la suite
 appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'conseillers' => ['Conseiller Test', 'Nouvelle Recrue'], 'publics' => [], 'materiels' => ['Ordinateur']])]);
 verifier(appel(['action' => 'getAll'], $A)['lists']['conseillers'] === ['Conseiller Test', 'Nouvelle Recrue'], 'saveLists relu');
 verifier($db->query("SELECT hash IS NULL FROM comptes WHERE conseiller = 'Nouvelle Recrue'")->fetchColumn() == 1, 'compte créé par saveLists, sans mot de passe');
+// Un conseiller retiré de la liste perd son compte ; un admin ou superviseur jamais ; une liste absente ou vide ne supprime rien.
+$db->exec("INSERT INTO comptes (conseiller, hash, role, actif, doit_changer) VALUES ('Orphelin Test', NULL, 'user', 1, 1), ('Super Test', NULL, 'superviseur', 1, 1)");
+$nbComptes = fn($n) => (int) $db->query("SELECT COUNT(*) FROM comptes WHERE conseiller = '$n'")->fetchColumn();
+appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'publics' => [], 'materiels' => ['Ordinateur']])]);
+appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'conseillers' => [], 'publics' => [], 'materiels' => ['Ordinateur']])]);
+verifier($nbComptes('Orphelin Test') === 1, 'saveLists sans liste de conseillers (ou vide) : aucun compte supprimé');
+appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'conseillers' => ['Conseiller Test', 'Nouvelle Recrue'], 'publics' => [], 'materiels' => ['Ordinateur']])]);
+verifier($nbComptes('Orphelin Test') === 0, 'conseiller retiré de la liste : son compte est supprimé');
+verifier($nbComptes('Super Test') === 1 && $nbComptes('Nouvelle Recrue') === 1, 'superviseur et conseiller listé gardés');
+$sv = appel(['action' => 'getAll'], $A)['superviseurs'] ?? null;
+verifier(is_array($sv) && in_array('Super Test', $sv, true) && !in_array('Nouvelle Recrue', $sv, true), 'getAll : superviseurs (noms) écartés des vues d\'activité des conums');
+$db->exec("DELETE FROM comptes WHERE conseiller = 'Super Test'");
 // Structures partenaires (AG-069, 25/11/2026) : liste tenue par l'Admin, aucun compte, jamais un nom de conseiller.
 appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'conseillers' => ['Conseiller Test', 'Nouvelle Recrue'], 'publics' => [], 'materiels' => ['Ordinateur'], 'structures' => ['France Services Santé', 'Mission locale']])]);
 verifier(appel(['action' => 'getAll'], $A)['lists']['structures'] === ['France Services Santé', 'Mission locale'], 'structures partenaires : liste enregistrée et relue');
@@ -532,6 +613,9 @@ $r = appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' =>
 verifier(($r['ok'] ?? null) === false && appel(['action' => 'getAll'], $A)['lists']['structures'] === ['France Services Santé', 'Mission locale'], 'structure portant le nom d\'un conseiller (casse ignorée) : refusée, liste intacte');
 appel(['action' => 'saveLists'], $A + ['lists' => json_encode(['statuts' => ['Planifié'], 'conseillers' => ['Conseiller Test', 'Nouvelle Recrue'], 'publics' => [], 'materiels' => ['Ordinateur']])]);
 verifier(appel(['action' => 'getAll'], $A)['lists']['structures'] === ['France Services Santé', 'Mission locale'], 'page ancienne sans « structures » : la liste en base est gardée');
+// Rétablit les comptes et sessions du jeu d'essai retirés par les saveLists ci-dessus.
+foreach ($comptesAvant as $c) { $cols = implode(',', array_keys($c)); $ph = implode(',', array_fill(0, count($c), '?')); $db->prepare("INSERT IGNORE INTO comptes ($cols) VALUES ($ph)")->execute(array_values($c)); }
+foreach ($sessionsAvant as $c) { $cols = implode(',', array_keys($c)); $ph = implode(',', array_fill(0, count($c), '?')); $db->prepare("INSERT IGNORE INTO sessions ($cols) VALUES ($ph)")->execute(array_values($c)); }
 $r = appel(['action' => 'resetPassword'], $A + ['conseiller' => 'Nouvelle Recrue']);
 verifier($r['ok'] === true && strlen($r['newPassword']) === 12, 'resetPassword : mot de passe provisoire aléatoire');
 $nr = appel(['action' => 'checkPassword'], ['conseiller' => 'Nouvelle Recrue', 'password' => $r['newPassword']]);
@@ -1684,6 +1768,16 @@ $db->exec("INSERT INTO collegues_passages (id, fiche_id, date, nature, resolu, m
 collegues_purger($db, 12);
 $restent = $db->query("SELECT id FROM collegues ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
 verifier($restent === ['sf_a', 'sf_c', 'sf_neuve'] && (int) $db->query("SELECT COUNT(*) FROM collegues_passages WHERE id = 'sr_vieux'")->fetchColumn() === 0 && (int) $db->query("SELECT COUNT(*) FROM collegues_passages WHERE id = 'sr_recent'")->fetchColumn() === 1, '[RGPD] purge à 12 mois : passage ancien et fiche vieille sans passage supprimés, récents gardés');
+// Purge : la date qui compte est celle de l'atelier d'aujourd'hui, pas la copie du passage (Codex, 06/12/2026).
+$db->exec("INSERT IGNORE INTO ateliers (id, date, statut) VALUES ('at_depl', '" . date('Y-m-d') . "', 'Planifié'), ('at_vieux', '" . date('Y-m-d', strtotime('-13 months')) . "', 'Planifié')");
+$db->exec("INSERT INTO collegues_passages (id, fiche_id, atelier_id, date, nature, resolu, maj) VALUES ('sr_depl', 'sf_a', 'at_depl', '" . date('Y-m-d', strtotime('-13 months')) . "', 'Autre', 'Non', NOW()), ('sr_oldat', 'sf_a', 'at_vieux', '" . date('Y-m-d') . "', 'Autre', 'Non', NOW())");
+collegues_purger($db, 12);
+verifier((int) $db->query("SELECT COUNT(*) FROM collegues_passages WHERE id = 'sr_depl'")->fetchColumn() === 1 && (int) $db->query("SELECT COUNT(*) FROM collegues_passages WHERE id = 'sr_oldat'")->fetchColumn() === 0, '[RGPD] purge : atelier déplacé à aujourd\'hui = passage gardé malgré sa copie ancienne ; atelier ancien = passage purgé');
+$db->exec("DELETE FROM collegues_passages WHERE id IN ('sr_depl', 'sr_oldat')");
+$db->exec("DELETE FROM ateliers WHERE id IN ('at_depl', 'at_vieux')");
+$r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$passage('sr_fev', 'sf_a', ['atelierId' => '', 'date' => '2026-02-31']), $passage('sr_fev_ok', 'sf_a', ['atelierId' => '', 'date' => '2026-02-28'])])]);
+verifier(count($r['refus']) === 1 && str_contains($r['refus'][0]['raison'], 'Date du passage invalide') && !in_array('sr_fev', array_column($r['rattachements'], 'id'), true) && in_array('sr_fev_ok', array_column($r['rattachements'], 'id'), true), 'passage : le 31 février est refusé, le 28 février accepté');
+$db->exec("DELETE FROM collegues_passages WHERE id = 'sr_fev_ok'");
 $r = appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([['op' => 'retirer', 'id' => 'sr_recent'], ['op' => 'supprimerFiche', 'id' => 'sf_neuve']])]);
 verifier(count($r['fiches']) === 2 && count($r['rattachements']) === 1, 'retirer un passage, supprimer une fiche (avec ses passages)');
 
@@ -1736,6 +1830,90 @@ $db->exec("INSERT INTO collegues_corbeille (id, donnees, supprime_le, supprime_p
 collegues_purger($db, 12);
 verifier((int) $db->query("SELECT COUNT(*) FROM collegues_corbeille WHERE id = 'sf_perime'")->fetchColumn() === 0 && (int) $db->query("SELECT COUNT(*) FROM collegues_corbeille WHERE id = 'sf_vieux'")->fetchColumn() === 1, 'purge à la connexion : 31 jours supprimé, 29 jours gardé');
 $db->exec('DELETE FROM collegues_corbeille');
+// Restauration : un passage déjà au-delà de 12 mois n'est pas ressuscité ; un identifiant de passage déjà pris n'est pas compté « rendu » ; rejeu sans effet = pas de ligne de journal.
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sg_k', 'DU TEST', 'Ancien', '1971'), $passage('sgr_vieux', 'sg_k', ['atelierId' => '', 'date' => date('Y-m-d', strtotime('-3 months'))]), $passage('sgr_pris', 'sg_k', ['atelierId' => ''])])]);
+$del('sg_k');
+$d = json_decode((string) $db->query("SELECT donnees FROM collegues_corbeille WHERE id = 'sg_k'")->fetchColumn(), true);
+foreach ($d['passages'] as &$pp) if ($pp['id'] === 'sgr_vieux') $pp['date'] = date('Y-m-d', strtotime('-14 months'));
+unset($pp);
+$db->prepare("UPDATE collegues_corbeille SET donnees = ? WHERE id = 'sg_k'")->execute([json_encode($d)]);
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sg_autre', 'DU TEST', 'Autre', '1980'), $passage('sgr_pris', 'sg_autre', ['atelierId' => ''])])]);
+$r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sg_k']);
+verifier(($r['ok'] ?? false) && $r['passagesPerdus'] === 2 && !in_array('sgr_vieux', array_column($r['rattachements'], 'id'), true)
+    && ($r['rattachements'][array_search('sgr_pris', array_column($r['rattachements'], 'id'), true)]['ficheId'] ?? '') === 'sg_autre', 'restaurer : passage de plus de 12 mois non ressuscité, identifiant déjà pris compté perdu');
+// Corbeille d'avant le correctif : un passage au 31 février n'est pas réinséré, il est compté perdu (Codex, 06/12/2026).
+$db->exec("DELETE FROM collegues_passages WHERE fiche_id = 'sg_k'");
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$passage('sgr_ok', 'sg_k', ['atelierId' => '', 'date' => date('Y-m-d')]), $passage('sgr_fev2', 'sg_k', ['atelierId' => '', 'date' => date('Y-m-d')])])]);
+$del('sg_k');
+$d = json_decode((string) $db->query("SELECT donnees FROM collegues_corbeille WHERE id = 'sg_k'")->fetchColumn(), true);
+foreach ($d['passages'] as &$pp) if ($pp['id'] === 'sgr_fev2') $pp['date'] = '2026-02-31';
+unset($pp);
+$db->prepare("UPDATE collegues_corbeille SET donnees = ? WHERE id = 'sg_k'")->execute([json_encode($d)]);
+$r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sg_k']);
+verifier(($r['ok'] ?? false) && $r['passagesPerdus'] === 1 && in_array('sgr_ok', array_column($r['rattachements'], 'id'), true) && !in_array('sgr_fev2', array_column($r['rattachements'], 'id'), true), 'restaurer : un passage au 31 février d\'une ancienne Corbeille n\'est pas réinséré, compté perdu');
+// Création de fiche : une date « cree » impossible est remplacée par aujourd'hui, à l'écriture comme à la restauration.
+$f31 = $fiche('sg_cree', 'DU TEST', 'Cree', '1972'); $f31['fiche']['cree'] = '2026-02-31';
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$f31])]);
+verifier($db->query("SELECT cree FROM collegues WHERE id = 'sg_cree'")->fetchColumn() === date('Y-m-d'), 'fiche : une date de création impossible (31 février) devient la date du jour');
+$del('sg_cree');
+$d = json_decode((string) $db->query("SELECT donnees FROM collegues_corbeille WHERE id = 'sg_cree'")->fetchColumn(), true);
+$d['fiche']['cree'] = '2026-02-31';
+$db->prepare("UPDATE collegues_corbeille SET donnees = ? WHERE id = 'sg_cree'")->execute([json_encode($d)]);
+appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sg_cree']);
+verifier($db->query("SELECT cree FROM collegues WHERE id = 'sg_cree'")->fetchColumn() === date('Y-m-d'), 'restaurer : une date de création impossible devient la date du jour');
+$avant = (int) $db->query("SELECT COUNT(*) FROM journal WHERE action = 'ecrireCollegues'")->fetchColumn();
+$op = [$fiche('sg_autre', 'DU TEST', 'Autre', '1980'), $passage('sgr_pris', 'sg_autre', ['atelierId' => ''])];
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode($op)]);
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$passage('sgr_pris', 'sg_autre', ['atelierId' => ''])])]);
+verifier((int) $db->query("SELECT COUNT(*) FROM journal WHERE action = 'ecrireCollegues'")->fetchColumn() === $avant + 1, 'rejeu identique de passage : aucune ligne de journal ajoutée (la fiche réécrite en compte une)');
+$db->exec("DELETE FROM collegues WHERE id IN ('sg_k','sg_autre')"); $db->exec("DELETE FROM collegues_passages WHERE fiche_id IN ('sg_k','sg_autre')");
+$db->exec('DELETE FROM collegues_corbeille');
+// Précision de « Autre » et commentaire (06/12/2026) : enregistrés, bornés, relus, conservés par la Corbeille et la restauration.
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$fiche('sh_k', 'DU TEST', 'Commentaire', '1972'), $passage('shr_k', 'sh_k', ['atelierId' => '', 'outils' => ['Autre'], 'autre' => 'Imprimante', 'commentaire' => str_repeat('é', 600)])])]);
+$lire_p = fn() => array_values(array_filter(appel(['action' => 'getCollegues'], $U)['rattachements'], fn($x) => $x['id'] === 'shr_k'))[0] ?? null;
+$p = $lire_p();
+verifier($p !== null && $p['autre'] === 'Imprimante' && mb_strlen($p['commentaire']) === 500, 'passage : précision « Autre » et commentaire enregistrés, commentaire borné à 500');
+$del('sh_k');
+$r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sh_k']);
+$p = $lire_p();
+verifier(($r['ok'] ?? false) && $p !== null && $p['autre'] === 'Imprimante' && mb_strlen($p['commentaire']) === 500, 'Corbeille et restauration : précision et commentaire conservés');
+appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode([$passage('shr_k', 'sh_k', ['atelierId' => '', 'outils' => ['Autre'], 'autre' => 'Scanner', 'commentaire' => ''])])]);
+$p = $lire_p();
+verifier($p['autre'] === 'Scanner' && $p['commentaire'] === '', 'modification de la précision et du commentaire prise en compte (pas pris pour un rejeu identique)');
+$db->exec("DELETE FROM collegues_passages WHERE fiche_id = 'sh_k'"); $db->exec("DELETE FROM collegues WHERE id = 'sh_k'");
+
+// Date de naissance (AG-077, 06/12/2026) : l'année s'en déduit ; deux homonymes ne coexistent que si les dates (ou les années) diffèrent.
+$fn = fn(string $id, string $nom, string $prenom, string $naissance, string $annee = '') => ['op' => 'fiche', 'fiche' => ['id' => $id, 'nom' => $nom, 'prenom' => $prenom, 'annee' => $annee, 'naissance' => $naissance, 'fonction' => '', 'service' => '', 'site' => '', 'cree' => date('Y-m-d')]];
+$ecr = fn(array $ops) => appel(['action' => 'ecrireCollegues'], $U + ['ops' => json_encode($ops)]);
+$fiche_de = fn(array $r, string $id) => array_values(array_filter($r['fiches'], fn($x) => $x['id'] === $id))[0] ?? null;
+$r = $ecr([$fn('sn_a', 'DU TEST', 'Naissance', '1975-03-05')]);
+$f = $fiche_de($r, 'sn_a');
+verifier($f !== null && $f['naissance'] === '1975-03-05' && $f['annee'] === '1975', 'date de naissance enregistrée, année déduite');
+$r = $ecr([$fn('sn_inv', 'DU TEST', 'Inventee', '1975-02-30'), $fn('sn_fut', 'DU TEST', 'Futur', date('Y-m-d', strtotime('+1 day')))]);
+verifier(count($r['refus']) === 2 && $fiche_de($r, 'sn_inv') === null && $fiche_de($r, 'sn_fut') === null, 'date impossible ou future : refusée');
+$r = $ecr([$fn('sn_b', 'du test', 'NAISSANCE', '1975-03-06')]);
+verifier($fiche_de($r, 'sn_b') !== null && !count($r['refus']), 'mêmes nom et prénom, dates différentes : deux fiches');
+$r = $ecr([$fn('sn_c', 'DU TEST', 'Naissance', '1975-03-05')]);
+verifier(count($r['refus']) === 1 && $fiche_de($r, 'sn_c') === null, 'mêmes nom, prénom et date : refusé (doublon)');
+$r = $ecr([$fn('sn_d', 'DU TEST', 'Naissance', '', '1975')]);
+verifier(count($r['refus']) === 1 && $fiche_de($r, 'sn_d') === null, 'même année connue sans date : toujours un doublon');
+$r = $ecr([$fn('sn_e', 'DU TEST', 'Naissance', '', '1990')]);
+verifier($fiche_de($r, 'sn_e') !== null, 'année différente des deux dates : coexiste');
+$del('sn_a');
+$r = appel(['action' => 'restaurerCollegue'], $U + ['id' => 'sn_a']);
+verifier(($r['ok'] ?? false) && ($fiche_de($r, 'sn_a')['naissance'] ?? '') === '1975-03-05', 'Corbeille et restauration : date de naissance conservée');
+$jr = (string) $db->query("SELECT GROUP_CONCAT(ref) FROM journal WHERE action IN ('ecrireCollegues','restaurerCollegue')")->fetchColumn();
+verifier(!str_contains($jr, '1975') && !str_contains($jr, 'NAISSANCE'), 'journal : ni date de naissance ni nom');
+// Ancien client (sans clé « naissance ») : la date enregistrée est gardée ; l'envoyer vide l'efface (Codex, AG-077).
+$ecr([$fn('sn_z', 'DU TEST', 'Zoe', '1966-06-06')]);
+$ancien = ['op' => 'fiche', 'fiche' => ['id' => 'sn_z', 'nom' => 'DU TEST', 'prenom' => 'Zoe', 'annee' => '', 'fonction' => 'Fonction modifiée', 'service' => '', 'site' => '', 'cree' => date('Y-m-d')]];
+$r = $ecr([$ancien]);
+verifier(($fiche_de($r, 'sn_z')['naissance'] ?? '') === '1966-06-06' && ($fiche_de($r, 'sn_z')['fonction'] ?? '') === 'Fonction modifiée', 'ancien client sans clé naissance : date gardée');
+$r = $ecr([$fn('sn_z', 'DU TEST', 'Zoe', '')]);
+verifier(($fiche_de($r, 'sn_z')['naissance'] ?? 'x') === '', 'naissance envoyée vide : effacée explicitement');
+$r = $ecr([$fn('sn_oe', 'DU TEST', 'Cœur', '1980-01-01'), $fn('sn_oe2', 'DU TEST', 'Coeur', '1980-01-01')]);
+verifier(count($r['refus']) === 1, 'Œ et OE : même identité côté serveur');
+$db->exec("DELETE FROM collegues WHERE id LIKE 'sn\\_%'"); $db->exec('DELETE FROM collegues_corbeille');
 
 echo $echecs ? "\n$echecs échec(s)\n" : "\nTous les tests passent.\n";
 exit($echecs ? 1 : 0);

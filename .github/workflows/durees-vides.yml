@@ -11,11 +11,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "compter (ne change rien), appliquer, annuler"
+        description: "compter (ne change rien), appliquer, annuler, supprimer (table de garde, irréversible)"
         required: true
         default: compter
         type: choice
-        options: [compter, appliquer, annuler]
+        options: [compter, appliquer, annuler, supprimer]
 
 concurrency:
   group: durees-vides

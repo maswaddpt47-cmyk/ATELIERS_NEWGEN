@@ -674,6 +674,8 @@ describe('visibiliteEffective', () => {
     assert.equal(visibiliteEffective(null).historique, true);
     assert.equal(visibiliteEffective({}).bilans, true, 'Mes bilans ouvert par défaut, masquable par l\'Admin (04/10/2026)');
     assert.equal(visibiliteEffective({ bilans: false }).bilans, false);
+    assert.equal(visibiliteEffective({}).collegues, true, 'Collègues visible par défaut (comme avant), masquable par l\'Admin (08/12/2026)');
+    assert.equal(visibiliteEffective({ collegues: false }).collegues, false);
     assert.equal(visibiliteEffective({}).corbeille, false, 'Corbeille fermée sur Index sauf ouverture explicite (comme l\'API)');
   });
 });
@@ -1354,8 +1356,8 @@ describe('pastille des nouveaux ateliers (maxNAteliers, nouveauxDepuis)', () => 
   const { maxNAteliers, nouveauxDepuis } = require('./utils.js');
   const E = [{ _id: 'a', _n: 3, conseiller: 'Eva' }, { _id: 'b', _n: '7', conseiller: 'Moi' }, { _id: 'c', _n: 9, conseiller: 'Cynthia' }, { _id: 'd', _n: '', conseiller: 'Eva' }];
   it('plus grand numéro, numéros vides ignorés', () => { assert.equal(maxNAteliers(E), 9); assert.equal(maxNAteliers([]), 0); });
-  it('créés après le numéro vu, sauf les siens', () => {
-    assert.deepEqual(nouveauxDepuis(E, 3, 'Moi').map(e => e._id), ['c']);
+  it('retient uniquement les numéros après le dernier vu', () => {
+    assert.deepEqual(nouveauxDepuis(E, 3, 'Moi').map(e => e._id), ['b', 'c']);
     assert.deepEqual(nouveauxDepuis(E, 2, '').map(e => e._id), ['a', 'b', 'c']);
     assert.deepEqual(nouveauxDepuis(E, 9, 'Moi'), []);
     assert.deepEqual(nouveauxDepuis(E, null, 'Moi'), [], 'pas de numéro retenu : rien de nouveau');
@@ -1370,6 +1372,13 @@ describe('lienPartageValide et liensAtelier', () => {
       'https://u:p@partage.lotetgaronne.fr/s/a', 'https://partage.lotetgaronne.fr:8443/s/a', 'https://partage.lotetgaronne.fr/a b', '', null])
       assert.equal(lienPartageValide(u), false, String(u));
   });
+  it('accepte Mentimeter (demande de l\'utilisateur, 09/12/2026) sans élargir à ses sosies', () => {
+    for (const u of ['https://www.mentimeter.com/app/presentation/abc123', 'https://www.menti.com/alxyz123'])
+      assert.equal(lienPartageValide(u), true, u);
+    for (const u of ['http://www.mentimeter.com/app/x', 'https://www.mentimeter.com.evil.com/a', 'https://evil.com/www.mentimeter.com', 'https://u:p@www.mentimeter.com/a',
+      'https://www.mentimeter.com:8443/a', 'https://mentimeter.evil.com/a', 'https://www.mentimeter.com/a b'])
+      assert.equal(lienPartageValide(u), false, u);
+  });
   it('refuse les liens /public.php (téléchargement interne qui ne s\'ouvre pas) avec la raison dite', () => {
     const { lienPartageRaison } = require('./utils.js');
     for (const u of ['https://partage.lotetgaronne.fr/public.php/dav/files/cTwN2xSwJywsDH4/?accept=zip&files=Catalogue.pdf',
@@ -1379,7 +1388,7 @@ describe('lienPartageValide et liensAtelier', () => {
     }
     assert.equal(lienPartageRaison('https://partage.lotetgaronne.fr/index.php/apps/files/files/533140?dir=/ATELIERS/TSSI&openfile=true'), '', 'lien interne accepté');
     assert.equal(lienPartageRaison('https://partage.lotetgaronne.fr/index.php/s/public.php'), '', 'public.php ailleurs que en tête du chemin : accepté');
-    assert.match(lienPartageRaison('https://evil.com/s/a'), /Seule une adresse https/);
+    assert.match(lienPartageRaison('https://evil.com/s/a'), /Seules les adresses https/);
   });
   it('ne rend que les liens valides, en tableau, 5 au plus', () => {
     const ok = { titre: ' PIX ', url: 'https://partage.lotetgaronne.fr/index.php/s/a' };
@@ -1417,22 +1426,26 @@ describe('fmtCardDate — année', () => {
   });
 });
 
-describe('nouveauxDepuis — siens (Index : chacun ne voit que ses ateliers)', () => {
+describe('nouveauxDepuis — cloche au premier chargement', () => {
   const { nouveauxDepuis } = require('./utils.js');
-  const E = [
-    { _id: 'a', _n: 4, conseiller: 'Alice Fictive' },
-    { _id: 'b', _n: 5, conseiller: 'Bruno Fictif' },
-    { _id: 'c', _n: 6, conseiller: 'Bruno Fictif', co_animateur: 'Alice Fictive' },
-    { _id: 'd', _n: 2, conseiller: 'Alice Fictive' },
+  const ateliers = [
+    { _id: 'vu', _n: 1, conseiller: 'Conseiller fictif' },
+    { _id: 'anime', _n: 2, conseiller: 'Conseiller fictif' },
+    { _id: 'tiers', _n: 3, conseiller: 'Collègue fictif' },
+    { _id: 'coanime', _n: 4, conseiller: 'Collègue fictif', co_animateur: 'Conseiller fictif' },
+    { _id: 'admin', _n: 5, conseiller: 'Admin fictif' },
   ];
-  it('ne garde que les ateliers animés ou co-animés par la personne, plus récents que le dernier vu', () => {
-    assert.deepEqual(nouveauxDepuis(E, 3, 'Alice Fictive', true).map(e => e._id), ['a', 'c']);
+  it('Conseiller : deux nouveaux ateliers, animés ou co-animés par le compte', () => {
+    const nouveaux = nouveauxDepuis(ateliers, 1, 'Conseiller fictif', true);
+    assert.deepEqual(nouveaux.map(a => a._n), [2, 4]);
   });
-  it('sans identité connue : aucun atelier', () => {
-    assert.deepEqual(nouveauxDepuis(E, 3, '', true), []);
+  it('Conseiller sans identité connue : aucun atelier', () => {
+    assert.deepEqual(nouveauxDepuis(ateliers, 1, '', true), []);
   });
-  it('page Admin (sans siens) : inchangé, les ateliers des autres', () => {
-    assert.deepEqual(nouveauxDepuis(E, 3, 'Alice Fictive').map(e => e._id), ['b', 'c']);
+  it('Admin : quatre nouveaux ateliers, y compris celui du compte Admin', () => {
+    const nouveaux = nouveauxDepuis(ateliers, 1, 'Admin fictif');
+    assert.equal(nouveaux.length, 4);
+    assert.deepEqual(nouveaux.map(a => a._n), [2, 3, 4, 5]);
   });
 });
 
@@ -1575,6 +1588,11 @@ describe('statistiques du suivi des collègues — règles validées le 04/12/20
     const s = suiviStats(d());
     assert.equal(s.collegues, 3); assert.equal(s.passages, 4); assert.equal(s.ateliers, 3); assert.equal(s.suitesOuvertes, 2);
   });
+  it('ateliers concernés : un passage sans atelier compte comme passage et collègue, jamais comme atelier (AG-078)', () => {
+    const x = d(); x.rattachements.push({ id: 'r5', ficheId: 'f2', atelierId: '', date: '2026-12-02', outils: [], nature: 'Autre', minutes: 0, resolu: 'Sans objet', suite: '' });
+    const s = suiviStats(x);
+    assert.equal(s.ateliers, 3); assert.equal(s.passages, 5); assert.equal(s.collegues, 3);
+  });
   it('taux de résolution : Oui / (Oui + Partiellement + Non), « Sans objet » exclu et compté à part', () => {
     const r = suiviStats(d()).resolution;
     assert.deepEqual([r.oui, r.partiellement, r.non, r.sansObjet, r.base, r.taux], [1, 1, 1, 1, 3, 33]);
@@ -1626,5 +1644,164 @@ describe('statistiques du suivi — date de l\'atelier à jour (AG-074, constat 
   it('atelier absent des années chargées : la date copiée dans le passage sert encore', () => {
     assert.equal(suiviStats(d(), suiviPeriode('2026-11'), []).passages, 1);
     assert.equal(suiviStats(d(), suiviPeriode('2026-11')).passages, 1);
+  });
+});
+
+describe('suivi des collègues — année de naissance et valeurs suggérées (AG-075)', () => {
+  const U = require('./utils.js');
+  it('année de naissance : vide permise, 4 chiffres de 1940 à l\'année en cours', () => {
+    assert.equal(U.anneeNaissanceValide('', 2026), true); assert.equal(U.anneeNaissanceValide(' 1975 ', 2026), true);
+    assert.deepEqual(['1939', '2027', '75', 'abcd', '19750'].map(v => U.anneeNaissanceValide(v, 2026)), [false, false, false, false, false]);
+  });
+  it('mêmes nom et prénom : conflit sauf si les deux années sont connues et différentes', () => {
+    const a = { nom: 'DU TEST', prenom: 'Alice', annee: '1975' };
+    assert.equal(U.suiviMemeIdentite(a, { nom: 'du test', prenom: 'alice', annee: '1980' }), false);
+    assert.equal(U.suiviMemeIdentite(a, { nom: 'du test', prenom: 'alice', annee: '1975' }), true);
+    assert.equal(U.suiviMemeIdentite(a, { nom: 'du test', prenom: 'alice', annee: '' }), true);
+    assert.equal(U.suiviMemeIdentite(a, { nom: 'du test', prenom: 'bob', annee: '1975' }), false);
+  });
+  it('refus d\'une fiche : homonyme sans année refusé, avec années différentes accepté, année invalide refusée', () => {
+    const d = { fiches: [{ id: 'f1', nom: 'DU TEST', prenom: 'Alice', annee: '1975' }, { id: 'f2', nom: 'Exemple', prenom: 'Bob' }], rattachements: [] };
+    assert.match(U.suiviRaisonRefusFiche(d, 'f2', { nom: 'Du test', prenom: 'Alice', annee: '' }), /même|déjà ce nom/);
+    assert.equal(U.suiviRaisonRefusFiche(d, 'f2', { nom: 'Du test', prenom: 'Alice', annee: '1980' }), '');
+    assert.match(U.suiviRaisonRefusFiche(d, 'f2', { annee: '19' }), /4 chiffres/);
+  });
+  it('liste collée : un nom présent deux fois avec des années différentes = « homonyme », jamais rattaché au hasard', () => {
+    const fiches = [{ id: 'f1', nom: 'DU TEST', prenom: 'Alice', annee: '1975' }, { id: 'f2', nom: 'DU TEST', prenom: 'Alice', annee: '1980' }, { id: 'f3', nom: 'Exemple', prenom: 'Bob' }];
+    const r = U.rapprocherCollegues([{ nom: 'Du Test', prenom: 'alice' }, { nom: 'exemple', prenom: 'Bob' }, { nom: 'Neuf', prenom: 'Zoé' }], fiches);
+    assert.deepEqual(r.map(x => [x.statut, x.ficheId]), [['homonyme', null], ['existant', 'f3'], ['nouveau', null]]);
+  });
+  it('liste collée sans date : une seule fiche datée de ce nom = « a_confirmer », jamais rattachée d\'office (06/12/2026)', () => {
+    const fiches = [{ id: 'f1', nom: 'DU TEST', prenom: 'Alice', naissance: '1975-03-05' }, { id: 'f2', nom: 'Exemple', prenom: 'Bob' }, { id: 'f3', nom: 'Fictive', prenom: 'Zoé', annee: '1980' }];
+    const r = U.rapprocherCollegues([{ nom: 'Du Test', prenom: 'Alice' }, { nom: 'Exemple', prenom: 'Bob' }, { nom: 'Fictive', prenom: 'Zoe', naissance: '1980-01-02' }, { nom: 'Fictive', prenom: 'Zoe' }], fiches);
+    assert.deepEqual(r.map(x => [x.statut, x.ficheId]), [['a_confirmer', 'f1'], ['existant', 'f2'], ['existant', 'f3'], ['a_confirmer', 'f3']]);
+  });
+  it('suppression multiple : les fiches choisies et leurs rattachements partent, les autres restent', () => {
+    const d = { fiches: [{ id: 'f1' }, { id: 'f2' }, { id: 'f3' }], rattachements: [{ id: 'r1', ficheId: 'f1' }, { id: 'r2', ficheId: 'f2' }, { id: 'r3', ficheId: 'f3' }] };
+    const x = U.suiviSupprimerFiches(d, ['f1', 'f3']);
+    assert.deepEqual([x.fiches.map(f => f.id), x.rattachements.map(r => r.id)], [['f2'], ['r2']]);
+    assert.deepEqual(U.suiviDiff(d, x).map(o => o.op + ':' + o.id), ['supprimerFiche:f1', 'supprimerFiche:f3']);
+    assert.equal(U.suiviSupprimerFiches(d, []).fiches.length, 3);
+  });
+  it('valeurs suggérées : sans doublon accent/casse, graphie la plus fréquente, triées ; vides ignorées', () => {
+    const f = [{ service: 'RH' }, { service: 'rh' }, { service: 'RH' }, { service: 'Ressources humaines' }, { service: ' ' }, {}];
+    assert.deepEqual(U.suiviValeursConnues(f, 'service'), ['Ressources humaines', 'RH']);
+    assert.equal(U.suiviCanon(f, 'service', ' rh '), 'RH');
+    assert.equal(U.suiviCanon(f, 'service', 'Finances'), 'Finances');
+    assert.equal(U.suiviCanon(f, 'service', ''), '');
+    // seule la casse et les accents ramènent à la graphie connue : la ponctuation distingue (Codex, 05/12/2026)
+    const g = [{ service: 'Pôle A/B' }];
+    assert.equal(U.suiviCanon(g, 'service', 'pole a b'), 'pole a b');
+    assert.equal(U.suiviCanon(g, 'service', 'POLE A/B'), 'Pôle A/B');
+  });
+});
+
+describe('suivi des collègues — opérations à envoyer au serveur (AG-076)', () => {
+  const U = require('./utils.js');
+  const F = (id, nom, extra = {}) => ({ id, nom, prenom: 'Zoé', annee: '', fonction: '', service: '', site: '', cree: '2026-12-05', ...extra });
+  const R = (id, fid, extra = {}) => ({ id, ficheId: fid, atelierId: 'a1', date: '2026-12-05', outils: ['Mail pro'], nature: 'Autre', minutes: 0, resolu: 'Sans objet', suite: '', ...extra });
+  it('rien ne change : aucune opération', () => {
+    const d = { fiches: [F('f1', 'A')], rattachements: [R('r1', 'f1')] };
+    assert.deepEqual(U.suiviDiff(d, JSON.parse(JSON.stringify(d))), []);
+  });
+  it('ajout : la fiche part avant son passage ; modification d\'un champ : une seule opération', () => {
+    const av = { fiches: [F('f1', 'A')], rattachements: [] };
+    const ap = { fiches: [F('f1', 'A'), F('f2', 'B')], rattachements: [R('r2', 'f2')] };
+    assert.deepEqual(U.suiviDiff(av, ap).map(o => o.op + ':' + (o.fiche ? o.fiche.id : o.r.id)), ['fiche:f2', 'rattachement:r2']);
+    const ap2 = { fiches: [F('f1', 'A', { annee: '1975' })], rattachements: [] };
+    assert.deepEqual(U.suiviDiff(av, ap2).map(o => o.op), ['fiche']);
+  });
+  it('suiteClose : false et absent sont deux états différents', () => {
+    const av = { fiches: [F('f1', 'A')], rattachements: [R('r1', 'f1', { suite: 'x' })] };
+    const ap = { fiches: av.fiches, rattachements: [R('r1', 'f1', { suite: 'x', suiteClose: false })] };
+    assert.equal(U.suiviDiff(av, ap).length, 1);
+  });
+  it('suppression d\'une fiche : une opération, sans « retirer » pour ses passages ; retrait d\'un passage seul : « retirer »', () => {
+    const av = { fiches: [F('f1', 'A'), F('f2', 'B')], rattachements: [R('r1', 'f1'), R('r2', 'f2')] };
+    assert.deepEqual(U.suiviDiff(av, { fiches: [F('f2', 'B')], rattachements: [R('r2', 'f2')] }), [{ op: 'supprimerFiche', id: 'f1' }]);
+    assert.deepEqual(U.suiviDiff(av, { fiches: av.fiches, rattachements: [R('r1', 'f1')] }), [{ op: 'retirer', id: 'r2' }]);
+  });
+});
+
+
+describe('analyserListeCollegues — virgule', () => {
+  it('acceptée comme séparateur (« NOM, Prénom »), sans casser les autres formats', () => {
+    const { analyserListeCollegues } = require('./utils.js');
+    const r = analyserListeCollegues('DU TEST, Alice, Agent, RH, Agen\nEXEMPLE, Bob');
+    assert.deepStrictEqual(r[0], { nom: 'DU TEST', prenom: 'Alice', fonction: 'Agent', service: 'RH', site: 'Agen' });
+    assert.deepStrictEqual(r[1], { nom: 'EXEMPLE', prenom: 'Bob', fonction: '', service: '', site: '' });
+    assert.strictEqual(analyserListeCollegues('DU TEST; Alice, Agent')[0].prenom, 'Alice, Agent');   // le point-virgule reste prioritaire
+  });
+});
+
+describe('naissance et identité (AG-077)', () => {
+  const { naissanceValide, naissanceDepuisTexte, suiviMemeIdentite, suiviContactRaison, suiviCsvGdin, analyserListeCollegues, rapprocherCollegues, normCollegue, cleCollegue } = require('./utils.js');
+  it('naissanceValide : date réelle depuis 1940, pas dans le futur', () => {
+    assert.equal(naissanceValide(''), true);
+    assert.equal(naissanceValide('1975-03-05'), true);
+    assert.equal(naissanceValide('1975-02-30'), false);
+    assert.equal(naissanceValide('1930-01-01'), false);
+    assert.equal(naissanceValide('2999-01-01'), false);
+    assert.equal(naissanceValide('05/03/1975'), false);
+  });
+  it('naissanceDepuisTexte : JJ/MM/AAAA et variantes → ISO, sinon vide', () => {
+    assert.equal(naissanceDepuisTexte('5/3/1980'), '1980-03-05');
+    assert.equal(naissanceDepuisTexte('05.03.1980'), '1980-03-05');
+    assert.equal(naissanceDepuisTexte('31/02/1980'), '');
+    assert.equal(naissanceDepuisTexte('n/a'), '');
+  });
+  it('suiviMemeIdentite : dates connues et différentes = deux personnes ; date contre année seule : on compare les années', () => {
+    const a = { nom: 'DU TEST', prenom: 'Alice', naissance: '1975-03-05' };
+    assert.equal(suiviMemeIdentite(a, { nom: 'du test', prenom: 'ALICE', naissance: '1975-03-06' }), false);
+    assert.equal(suiviMemeIdentite(a, { nom: 'du test', prenom: 'ALICE', naissance: '1975-03-05' }), true);
+    assert.equal(suiviMemeIdentite(a, { nom: 'du test', prenom: 'ALICE', annee: '1975' }), true);
+    assert.equal(suiviMemeIdentite(a, { nom: 'du test', prenom: 'ALICE', annee: '1990' }), false);
+    assert.equal(suiviMemeIdentite(a, { nom: 'du test', prenom: 'ALICE' }), true);
+  });
+  it('suiviContactRaison : téléphone et mail contrôlés, adresse libre', () => {
+    assert.equal(suiviContactRaison({ telephone: '06 12 34 56 78', mail: 'a@exemple.fr', adresse: 'x' }), '');
+    assert.match(suiviContactRaison({ telephone: 'abc' }), /Téléphone/);
+    assert.match(suiviContactRaison({ mail: 'pas-un-mail' }), /Mail/);
+  });
+  it('analyserListeCollegues : colonnes 6 à 9 lues ; rapprocherCollegues sépare deux homonymes de dates différentes', () => {
+    const l = analyserListeCollegues('DU TEST;Alice;;;;15/06/1990;0611223344;a@b.fr;1 rue X')[0];
+    assert.deepEqual([l.naissance, l.telephone, l.mail, l.adresse], ['1990-06-15', '0611223344', 'a@b.fr', '1 rue X']);
+    const r = rapprocherCollegues([l], [{ id: 'f1', nom: 'DU TEST', prenom: 'Alice', naissance: '1975-03-05' }]);
+    assert.equal(r[0].statut, 'nouveau');
+  });
+  it('import : l\'en-tête du masque vierge « Date de naissance (JJ/MM/AAAA) » est reconnu ; un téléphone sans son 0 (Excel) le retrouve (07/12/2026)', () => {
+    const [l] = analyserListeCollegues('Nom;Prénom;Fonction;Service;Site;Date de naissance (JJ/MM/AAAA);Téléphone;Mail;Adresse\nDU TEST;Alice;Agent;RH;Agen;15/05/1966;624275828;a@b.fr;1 rue X');
+    assert.deepEqual([l.naissance, l.telephone, l.erreur], ['1966-05-15', '0624275828', undefined]);
+    const [m, n, o] = analyserListeCollegues('DU TEST;Bob;;;;;0611223344\nDU TEST;Cleo;;;;;+33 6 11 22 33 44\nDU TEST;Dan;;;;;611223344');
+    assert.deepEqual([m.telephone, n.telephone, o.telephone], ['0611223344', '+33 6 11 22 33 44', '0611223344']);
+  });
+  it('suiviCsvGdin : date en JJ/MM/AAAA et contacts de l\'appareil', () => {
+    const csv = suiviCsvGdin({ fiches: [{ id: 'f1', nom: 'DU TEST', prenom: 'Alice', naissance: '1975-03-05', fonction: 'Agent', service: 'RH', site: 'Agen' }], rattachements: [] }, { f1: { telephone: '06', mail: 'a@b.fr', adresse: '1 rue X' } });
+    assert.equal(csv.split('\r\n')[1], '"DU TEST";"Alice";"05/03/1975";"06";"a@b.fr";"1 rue X";"Agent";"RH";"Agen"');
+  });
+
+  it('import : un export GDIN réimporté est lu par en-têtes, jamais par positions (Codex, AG-077)', () => {
+    const csv = suiviCsvGdin({ fiches: [{ id: 'f1', nom: 'DU TEST', prenom: 'Alice', naissance: '1975-03-05', fonction: 'Agent', service: 'RH', site: 'Agen' }], rattachements: [] }, { f1: { telephone: '0612345678', mail: 'a@b.fr', adresse: '1 rue X, Agen' } });
+    const [l] = analyserListeCollegues(csv);
+    assert.deepEqual([l.fonction, l.service, l.site, l.naissance, l.telephone, l.mail, l.adresse, l.erreur], ['Agent', 'RH', 'Agen', '1975-03-05', '0612345678', 'a@b.fr', '1 rue X, Agen', undefined]);
+  });
+  it('import : un mail ou un numéro dans Service/Site, une date illisible ou un contact invalide refusent la ligne avec un motif', () => {
+    const [a, b, c] = analyserListeCollegues('DU TEST;Alice;Agent;0612345678;a@b.fr\nDU TEST;Bob;;;;31/02/1980\nDU TEST;Cleo;;;;;pas-un-tel');
+    assert.match(a.erreur, /décalées/); assert.match(b.erreur, /Date/); assert.match(c.erreur, /Téléphone/);
+    const r = rapprocherCollegues([a, b, c], []);
+    assert.deepEqual(r.map(x => x.statut), ['refuse', 'refuse', 'refuse']);
+  });
+  it('import : une date illisible est refusée en nommant la valeur lue (07/12/2026)', () => {
+    const [a, b] = analyserListeCollegues('DU TEST;Alice;;;;11-08-85\nDU TEST;Bob;;;;03-22-67');
+    assert.match(a.erreur, /« 11-08-85 »/); assert.match(b.erreur, /« 03-22-67 »/);
+    assert.equal(rapprocherCollegues([a], [])[0].statut, 'refuse');
+  });
+  it('import : guillemets CSV (séparateur dans une adresse, guillemet doublé)', () => {
+    const [l] = analyserListeCollegues('"DU TEST";"Alice";"Agent";"RH";"Agen";"";"";"";"1 rue X; bât ""B"", Agen"');
+    assert.equal(l.adresse, '1 rue X; bât "B", Agen');
+  });
+  it('identité : œ et æ comme côté serveur', () => {
+    assert.equal(normCollegue('Cœur'), normCollegue('Coeur'));
+    assert.equal(cleCollegue({ nom: 'DU TEST', prenom: 'Cœur' }), cleCollegue({ nom: 'du test', prenom: 'COEUR' }));
   });
 });

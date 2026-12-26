@@ -249,11 +249,11 @@ function api_bilan_lu(mixed $v): array|string
 // Convertit un atelier reçu du client en ligne de la table, ou null.
 // Liens Partage47 d'un atelier (AG-065, 19/11/2026) : https et hôte partage.lotetgaronne.fr
 // seulement, sans identifiants ni port ; aucun fichier n'est stocké chez Alwaysdata.
-const API_LIENS_HOTES = ['partage.lotetgaronne.fr'];
+const API_LIENS_HOTES = ['partage.lotetgaronne.fr', 'www.mentimeter.com', 'www.menti.com'];   // + Mentimeter (09/12/2026)
 const API_LIENS_MAX = 5;
 // Raison du refus ('' si acceptée), même règle que utils.js (lienPartageRaison). /public.php
 // (lien de téléchargement interne de Partage47) ne s'ouvre pas, même connecté (20/11/2026).
-const API_LIEN_REFUS_SITE = 'Seule une adresse https de partage.lotetgaronne.fr est acceptée';
+const API_LIEN_REFUS_SITE = 'Seules les adresses https de Partage47 (partage.lotetgaronne.fr) ou de Mentimeter sont acceptées';
 const API_LIEN_REFUS_PUBLIC = "Ce lien Partage47 ne s'ouvre pas : copiez le lien interne du fichier (barre d'adresse du fichier ouvert) ou son lien de partage";
 function api_lien_partage_raison(string $u): string
 {
@@ -521,6 +521,14 @@ function action_save_lists(PDO $db, array $p): array
         foreach ((array) ($lists['conseillers'] ?? []) as $nom) {
             $nom = trim((string) $nom);
             if ($nom !== '' && mb_strlen($nom) <= 100) $ins->execute([$nom]);
+        }
+        // Un conseiller retiré de la liste perd son compte (sinon il restait dans les menus de connexion). Jamais un
+        // admin ni un superviseur ; jamais si la page n'a pas envoyé de liste de conseillers (page ancienne, liste vide).
+        $gardes = array_values(array_filter(array_map(fn($n) => trim((string) $n), (array) ($lists['conseillers'] ?? [])), fn($n) => $n !== ''));
+        if (array_key_exists('conseillers', $lists) && $gardes) {
+            $ph = implode(',', array_fill(0, count($gardes), '?'));
+            $db->prepare("DELETE FROM sessions WHERE conseiller IN (SELECT conseiller FROM comptes WHERE role = 'user' AND conseiller NOT IN ($ph))")->execute($gardes);
+            $db->prepare("DELETE FROM comptes WHERE role = 'user' AND conseiller NOT IN ($ph)")->execute($gardes);
         }
         $db->commit();
     } catch (Throwable $e) { $db->rollBack(); throw $e; }

@@ -1,149 +1,36 @@
 # Chantiers en cours — ATELIERS_NEWGEN
 
-**État au 05/12/2026, 19:31 (Paris) — suivi des collègues.** En production : fiches stockées dans le navigateur
-(NextStep `3a2b4d2`, NEWGEN `a7c24d9`). **Au bac à sable, essai en cours** : écriture au serveur (AG-076, tables
-`collegues`, `collegues_passages`, `collegues_corbeille`), année de naissance, valeurs suggérées (AG-075), Corbeille des
-fiches 30 jours — NextStep `sandbox` `c183737`, NEWGEN `sandbox` `291a341` (déploiement vert ; non rouvert depuis ce poste).
-Décisions de l'utilisateur (05/12) : tout conseiller voit et modifie toutes les fiches, comme les ateliers ; conservation
-12 mois ; pas d'attente du DPD ; Corbeille oui, interrupteur Admin non. **Restent** : essai de l'utilisateur (deux
-navigateurs), « go production » (fusionner le serveur de la branche `ccr-2eb26db7-ssnvew` dans NEWGEN `main`, puis NextStep
-`sandbox` → `main`), report dans le client NEWGEN de l'année, des suggestions, de la synchro serveur et de la Corbeille
-(`scripts/parite.js`), inscription au registre RGPD des tables `collegues*`, séparation de la copie locale par compte
-(Codex), règle des homonymes sans année dans un collage. Annonce « Nouveautés » : après la démo du 08/12/2026, accord
-explicite sur le texte requis. Aucun chiffre du suivi dans le bilan mensuel avant l'audit de la règle 33. Piège : ne jamais
-`git add -A` dans un worktree où `node_modules` est un lien symbolique.
+État au **06/12/2026**, 16:40 (Paris) — suivi des collègues, **EN PRODUCTION** (NEWGEN `main` code `047ea52`, pages ✅ ; NextStep `main` `72361fe`, pages ✅).
+Fiches partagées au serveur (tables `collegues`, `collegues_passages`, `collegues_corbeille`), conservées 12 mois, Corbeille 30 jours
+restaurable par tout conseiller ; tout conseiller voit et modifie toutes les fiches ; copie locale par compte, effacée à la déconnexion
+(file gardée seulement si des opérations n'ont pas été envoyées) ; registre RGPD V0.9 (T8) à jour (`ateliers-backups` `3cabd0e`).
+**Acquis du 06/12** : passage = « Commentaire » (500 car.) + « Précise Autre » (100 car., obligatoire si « Autre » coché dans outils ou
+nature, y compris dans le volet de rattachement, affiché sous les outils) ; **les fiches se créent seulement dans l'onglet Collègues**
+(une à une avec contrôle de doublon, ou « Importer masque de saisie » CSV/texte, « Masque de saisie vierge » téléchargeable), le volet de
+l'atelier ne fait que rattacher des fiches existantes (recherche ou liste de noms, jamais de création) ; **AG-077 (option A)** : date de
+naissance au serveur et dans la règle d'identité des homonymes, téléphone/mail/adresse **uniquement dans le local storage** du navigateur
+(par compte, jamais envoyés au serveur ni dans le CSV du bilan, note affichée à l'écran) ; verdict Codex amendé, corrigé (import lu par
+en-têtes avec lignes refusées et motif, œ/æ, date gardée par un ancien client, réponse retardée après déconnexion). **Décisions du
+06/12** : GDIN hors ordre du jour (bouton d'export retiré, plus aucune mention à l'écran), contacts gardés en local storage sans usage
+d'export, avis du DPD abandonné (registre dit « sans avis du DPO »), AG-076 tranché (pas de clé unique fiche–atelier, atelier supprimé
+avec passage actif et date vide d'un passage laissés).
+**Audit règle 33 (Codex, 06/12, verdict amendé)** : purge sur la date de l'atelier d'aujourd'hui et passage du 31 février refusé, corrigés (API) ; « Ateliers concernés » sans les passages sans atelier (AG-078 clos, NEWGEN `e01cc78`, NextStep `e8d5e5e`) ; recontrôle de Codex fait (06/12) : purge et « Ateliers concernés » confirmés ; restauration depuis la Corbeille corrigée ensuite (`4f1a487`, passage au 31 février compté perdu). tour des chemins de date fait le 06/12 (naissance validée à l'écriture ; passage, `cree` à l'écriture et à la restauration : `collegues_date_reelle`), pas de nouveau passage de Codex (règle 58). **Contrôle réel de l'utilisateur : ne sera pas fait (décision du 06/12, pas le temps)** : les chiffres du suivi restent « non contrôlés en réel » ; limite à rappeler avant toute diffusion ; **aucun chiffre du suivi dans le bilan ni à la hiérarchie avant**. **Restent** : démo de l'utilisateur mardi 08/12 ; **Nouveautés** à annoncer seulement après la démo, texte approuvé par l'utilisateur ;
+audit règle 33 avant tout chiffre du suivi dans le bilan mensuel ; écarts 16 et 17 du registre (mention d'information des collègues,
+suppression définitive immédiate) ; homonymes sans année dans un collage : **décidé le 06/12 par l'utilisateur** — signaler et demander confirmation, jamais de rattachement automatique (**en production le 06/12** (NEWGEN `4e803bb`, NextStep `8fb14ac`, pages ✅) : statut `a_confirmer`, décoché par défaut ; seulement si la fiche trouvée porte une date ou une année, sinon aucun homonyme possible selon la règle d identité) ;
+V0.9 corrigée sur place tant qu'elle n'est pas remise (si remise : V0.10 et archiver V0.9). Contacts : ne suivent pas le conseiller d'un
+appareil à l'autre (limite connue). Pièges : ne jamais `git add -A` dans `/tmp/wt-ng2` (`node_modules` en lien symbolique) ;
+`pkill -f e2e/server.js` dans une commande qui contient ce texte se tue elle-même (écrire `[e]2e/server.js`) ; un test Playwright qui
+clique juste après le menu Collègues doit d'abord écarter la souris (la barre latérale recouvre le bouton) ; une page à boutons plus
+longs peut déclencher ce piège sur un test jusque-là vert.
 
-**Passation — 05/12/2026, 09:27 (Paris) — suivi des collègues.** L'utilisateur
-retient le prototype de Claude pour tous les collègues, quelle que soit leur
-fonction. Parcours retenu : Historique → volet de l'atelier → Collègues →
-coller la liste ou importer un CSV, puis retrouver les fiches et les suites
-dans la page Collègues. Claude prend en charge la publication sur `main`.
-Le prototype de Codex (`4a770fb`, NEWGEN `sandbox`) reste une référence.
-
-**État vérifié de NextStep à la passation.** La branche `sandbox` pointe sur
-`3265f62`, avec date courante de l'atelier, minutes et résolution saisies
-par passage, et clôture de suite indépendante. Les manifestes publics servent
-`e403d50` en production et `8a8e1fd` dans le bac à sable NextStep. Le commit
-du prototype reste à confirmer dans le manifeste après publication.
-
-**Reprise.** Vérifier avec Claude le commit publié et le parcours avec des
-données fictives. Les fiches du prototype sont locales au navigateur.
-AG-070 propose des tables serveur pour les fiches, rattachements et suites. Chaque conseiller
-gère ses fiches, l'Admin voit l'ensemble. La durée reste à fixer avec le
-DPD et les Archives (12 mois après dernière activité proposés).
-Les décisions et contrôles à reprendre sont dans AG-070, AG-071 et AG-074.
-Réexaminer les chiffres après passage au serveur et avant toute diffusion
-dans le bilan mensuel (règle 33).
-
-État au **29/11/2026** — Garde-fou cache-busting, bases `main` NEWGEN `4714ad6` et NextStep
-`1032c44`. Tests locaux sous Node 20 (399 succès) et Playwright (94 succès). Les six suites PHP
-du bac à sable passent sur MySQL 8.0.46, base jetable fictive. Les deux mutations
-(retrait de `ts.html`, comparaison inversée) échouent après un passage témoin réussi, puis les
-copies restaurées repassent. Rejeu du tri : `21a2ecf` est rejeté pour `avis.html` et `ts.html` ;
-la plage `21a2ecf^..4714ad6` passe après le rattrapage déjà publié. Aucun HTML à corriger.
-Parité vérifiée : 5 écarts voulus déjà recensés, aucun nouvel écart.
-
-État au **25/11/2026, 18:50** (Paris), `main` : NEWGEN `e65a450` (`shared.js` v357), NextStep `a547830` (v331), déploiements des pages ✅ (17:43-17:45 UTC). **Tout est en ligne** : API avec le fil des tickets, pages NEWGEN (le fil y est enfin, après 5 échecs « No artifacts named github-pages »), pages NextStep. **Archives des tickets (25/11, demande de l'utilisateur)** : formulaire Admin des tickets clos replié derrière « ⚙️ Statut et réponse… », bouton « ▴ Tout replier » ; test `e2e/tickets-fil.spec.js`, mutation rejetée. **Étape « Attendre l'artefact Pages »** ajoutée à `deploy.yml` des deux dépôts (60 s d'interrogation de l'API avant `deploy-pages`) : deux déploiements ✅ du premier coup, **non concluant** (échecs par rafales) ; piste à clore après un déploiement qui aurait échoué sans elle. Alerte « copie trop vieille » : pas encore une surveillance (règle 36), passages à recompter. Tables `lectures` et `tickets_messages` à inscrire au registre RGPD (ateliers-backups).
-
-**Fil de discussion des tickets (25/11, demande de l'utilisateur ; sans bloc AGORA ni annonce, ses décisions du 25/11)** : l'Admin et l'auteur ajoutent des commentaires sans changer le statut, les autres lisent ; table `tickets_messages`, action `commenterTicket`, message facultatif au changement de statut, « 💬 à répondre » côté Admin, mails, purge et anonymisation avec le ticket (RGPD-19). Testé : suite PHP, 8 mutations serveur et 6 client rejetées. **À constater par l'utilisateur** : commenter un ticket dans l'Admin sans changer le statut, puis ouvrir le même ticket côté auteur (message, pastille, mail). Piège : `ADD COLUMN IF NOT EXISTS` passe sous MariaDB (local) mais pas sous le MySQL de la CI — SQL portable (`SHOW COLUMNS`).
-
-**Règles de la passation du 25/11 (règle 32)** : (b) *SQL portable* → `CLAUDE.md` § 5 et (c) *critère 1 d'AGORA, colonne ou table à chaud sans bloc* → § 8, approuvées et écrites le 25/11 (`1b6e860`). (a) *absence* (rien en production quand l'utilisateur est en déplacement) **écartée** : il ne se souvient pas d'avoir donné cette consigne et la juge absurde ; confusion de passation, règle non écrite. Livraison toujours sur `main` (§ 1).
-
-**Structures partenaires co-animatrices (25/11, AG-069, demande de l'utilisateur)** : liste « Structures partenaires » dans Admin → Listes
-(aucun compte) ; proposées dans « Co-animateur » (groupe à part), colonne séparée `structure_partenaire`, **hors de toute statistique** (choix de
-l'utilisateur : l'atelier reste compté pour le conseiller qui l'anime). NEWGEN et NextStep. Validé à l'écran par l'utilisateur, annonce 42 publiée (texte approuvé). Bloc AG-069
-**retiré par l'utilisateur** (pas de calcul, colonne défaisable), comme AG-068. **Volet NextStep corrigé (25/11)** : choisir un conseiller dans « Conseiller » ou « Co-animateur » changeait le filtre de
-conseiller et fermait le volet (écouteur `change` d'`app.js`, qui exclut désormais `.side-panel`) ; test `e2e/structures.spec.js`.
-
-**25/11** : (1) **diagnostic temporaire de la cloche** dans l'Admin (ligne sous le menu, numéros seulement : par année,
-dernier vu au chargement → plus grand chargé, « départ » = année sans mémoire, « sans serveur » = mémoire serveur absente au
-calcul) — à lire par l'utilisateur au prochain atelier ajouté par une collègue, puis **retirer** ; hypothèses non vérifiées :
-année sans mémoire (2027), mémoire serveur arrivée après le calcul, ou simples mises à jour. (2) Journal : `creerAtelier` /
-`majAtelier` au lieu de `saveEntry` (ancien, ambigu) ; Admin : « Création », « Mise à jour », « Enregistrement », « Suppression ».
-(3) Nouveauté 41 complétée (renommer un lien ✏️ ; pas de nouvelle pastille pour qui l'a déjà lue). (4) Critère 7 : un compteur
-d'alerte n'ouvre pas de bloc (consignes des deux projets). NEWGEN `94a4491`, NextStep `cd87937`, ✅ 09:55.
-
-**Bandeau « en attente de mise à jour » (23/11, décision de l'utilisateur)** : Index = ses seuls ateliers (animés ou
-co-animés), « N de vos ateliers… », quel que soit le filtre ; Admin = filtre conseiller, bandeau cliquable qui n'affiche que ces
-ateliers. NEWGEN `8c31f49`, NextStep `5023f6c`/`ca0dded`. Bloc AG-068 ouvert puis **retiré : jugé disproportionné par
-l'utilisateur** (compteur d'alerte). Publication NextStep : incident GitHub (« No artifacts named github-pages ») ; relancer
-une tâche échouée crée un doublon d'artefact — relancer le workflow entier (`workflow_dispatch`), fait, ✅ 15:36.
-
-**Liens Partage47 renommables (23/11, demande de l'utilisateur)** : bouton ✏️ dans le volet (Reporting), action `lienAtelier` op `renommer` (titre seul, à sa place ; même nom = « déjà » ; test PHP, mutation rejetée). NEWGEN `11ee692`, NextStep `2d04d11`. **Validé par l'utilisateur le 23/11** ; annonce Nouveautés à proposer.
-
-**AG-067 (23/11, signalé par l'utilisateur)** : pastille Tickets de l'Admin recalculée sur la liste chargée (restait à 1 sans
-ticket « Nouveau ») ; clic « 🔔 nouveaux ateliers » depuis un autre onglet que l'Historique appliqué au montage (ouvrait
-l'Historique filtré sur le conseiller connecté). Poussé : NextStep `fa277d5`, NEWGEN `a1c1c07`/`7c93366` ; tests Node et
-navigateur verts dans les deux. **Revue Codex (23/11, `ab6f459`) : 4 écarts, corrigés le 23/11** (NEWGEN `b1828a2`, NextStep `4260323`) : total global des « Nouveau » renvoyé par l'API à chaque lecture/écriture des Tickets, ancien `getAll` sans effet sur la pastille, cloche consommée une seule fois au chargement de l'Historique. **Reste** : essai de l'utilisateur au prochain atelier créé par une collègue (diagnostic de la cloche, plus haut), puis clore AG-067.
-
-**Rappels par mail (22/11/2026)** : chaque atelier renvoie vers son volet NextStep après connexion, sur « Détail » pour un statut à mettre à jour ou « Reporting » pour une fiche bilan. Le lien peut charger l'année de l'atelier dans cet onglet. Le choix d'années mémorisé reste celui de l'utilisateur. Les deux clients comprennent les liens. Le bouton générique reste disponible dans les mails.
-
-**Versions du bac à sable (22/11/2026)** : les deux `version.json` indiquent le SHA de leur checkout en plus des versions de scripts. Le workflow « Déploiement du bac à sable » compare les SHA servis aux SHA attendus après la copie et rapporte le résultat pour chaque application dans le résumé GitHub Actions.
-
-**AG-066 (21/11)** : la mémoire « déjà lu » des Nouveautés et des tickets passe côté serveur (demande de l'utilisateur : un « hard reset »
-rallumait toutes les annonces). Table `lectures`, action `marquerLu`, champ `lu` dans `getAll` ; valeur jamais diminuée ; le
-`localStorage` reste un secours, **propre à chaque personne** (la plus haute des deux valeurs). Revue Codex du 21/11 (`AGORA.md`) : trois
-écarts corrigés le jour même (secours par personne, acquittement des tickets après chargement réussi, dates validées et bornées), voir
-« Suite — auteur ». Testé : suite PHP, `e2e/lu-serveur.spec.js` (4 parcours) sur les deux applis, mutations rejetées. **À faire** : mention
-de la table `lectures` au registre RGPD (ateliers-backups, hors de cette session) ; annonce Nouveautés non décidée (sujets et texte à faire
-approuver) ; AG-066 à clore par l'utilisateur. **À savoir** : après la mise en ligne, les pastilles se rallument une fois pour chacun
-(anciennes clés locales non reprises) jusqu'à la première ouverture de Nouveautés. **Extension (21/11, demande de l'utilisateur)** : la pastille des
-nouveaux ateliers garde aussi sa mémoire au serveur, **une par année** (`ateliers_index_AAAA` / `ateliers_admin_AAAA`), **partagée entre
-NEWGEN et NextStep** par page (confirmé par l'utilisateur le 21/11). Revue Codex (4 écarts) corrigée : années séparées, numéros jamais
-réutilisés après purge (`meta.n_max`), acquittement en échec repris au chargement suivant, rien envoyé à une API d'avant. **Pas couvert** :
-les numéros purgés avant le 21/11 restent inconnus de `n_max`.
-**Purge (22/11, demande de l'utilisateur)** : à chaque connexion, mémoire `lectures` effacée sans compte actif ou sans connexion réussie
-depuis 12 mois (`lectures_purger`, AG-066). Reste à inscrire au registre RGPD avec la table (ateliers-backups).
-À constater
-par l'utilisateur : nettoyer les données du site sur son téléphone, se reconnecter, vérifier qu'aucune annonce ne repasse en « Nouveau ».
-Toutes les livraisons du 20/11 sont en production (déploiements ✅) ; rien en attente dans le bac à sable ni sur la branche de session.
-En attente de l'utilisateur : essai de la pastille retenue (atelier créé par une collègue, puis rechargement) ; registre RGPD V0.8 à présenter au DPO (écart n° 15).
-Reprise : actualiser les deux `main` (`fetch` + `merge --ff-only`), relire les consignes et ce fichier ; aucun brouillon à
-réappliquer. Revues closes jusqu'à AG-065 (AG-064 retiré) : ne pas les relancer d'office. **Autorisations ChatGPT non résolues** :
-confirmation `create_tree` encore vue malgré « Autoriser toutes les actions », cause non établie.
-**AG-065 en production le 20/11** (NEWGEN `4ec17dd`, NextStep `4f5c8d5`, déploiements ✅) : liens Partage47 (5 max, action
-`lienAtelier`), volet en onglets Détail / Reporting (QR en tête, liens, fiche bilan remplissable avant « Réalisé »), QR visible sur
-téléphone (barre du bas sous le volet ouvert ; ne pas remonter le volet au-dessus de 4000). AG-065 clos le 20/11 ;
-annonce 41 publiée, 23 et 28 mises à jour (textes approuvés). Piège : un test ne clique jamais un nombre seul (MD-LIB règle 75).
-Pastille des nouveaux ateliers (20/11, au serveur depuis le 21/11 : AG-066) : mémoire par page et par personne (plus grand `_n` vu) ; 1re visite = point de départ.
-Anomalies : liste « Validées » retirée (20/11) ; l'action `annulerAnomalie` reste dans l'API, sans bouton.
-Liens `/public.php` refusés (20/11, navigateur et API) : ils ne s'ouvrent pas, même connecté ; lien interne (`/index.php/apps/files/…`) ou de partage (`/s/…`) seulement. Registre RGPD V0.8 corrigée sur place (ateliers-backups) : liens Partage47 inscrits, écart n° 15 à présenter au DPO.
-**AG-063 clos le 19/11** (avis en graphes, période ou atelier ; non annoncé) : règles dans « Points à ne pas défaire ».
-**Impression des graphes (19/11)** : depuis la vue en graphes, « Imprimer / PDF » sort les graphes affichés (SVG, 2 pages A4
-sur un essai fictif) ; liste des ateliers avec l'orienteur. Pas de bloc AGORA : mêmes chiffres, aucun calcul nouveau
-(décision de l'utilisateur ; précision ajoutée au critère 7 le 19/11 avec son accord). **Validé à l'écran par
-l'utilisateur le 19/11** (impression des graphes).
-Le 17/11 : coupure d'urgence éprouvée sur la page NextStep du bac à sable ; annonce AGORA « publiée dans <dépôt> » et
-relecteur de l'autre éditeur dans les consignes.
-
-**Clôture Codex — 21/11 (règle 32)** : aucune nouvelle règle convenue non écrite ; règles 73 à 75 de MD-LIB relues,
-déjà inscrites. Trois `main` actualisés, sans reprise de brouillons ni réaudit des blocs clos. Vérification AG-066 :
-3 tests unitaires ciblés et 2 parcours navigateur existants passent sur NEWGEN avec API fictive ; deux défauts client
-rejoués sur les fonctions réelles, validateur de date relu. Pas de test SQL, donnée réelle ou déploiement vérifié
-par Codex ce tour. Aucun code modifié : réponse dans AGORA, passations mises à jour séparément.
-Prochaine action : l'auteur corrige AG-066 et livre le portage NextStep ; conserver le suivi du bilan mensuel
-ci-dessous et la limite de l'annulation d'AG-062. Ne pas reprendre les scripts temporaires hors Git.
-
-**AG-061 et AG-062 clos le 16/11** par l'utilisateur ; bandeau « nouvelle version » **non annoncé** (sa décision du 16/11).
-**AG-062 (16/11)** : 168 durées vides sur 339 remplies à 1 h 30 en base (`durees-vides.yml`, recompté 0), à la demande de
-l'utilisateur, qui remplace sa décision du 05/10. Annulable par le mode `annuler` ; table `durees_vides_20261116` à
-supprimer après le 16/12/2026 si rien n'est annulé. La Corbeille n'est pas touchée.
-**Tous les conseillers** : aucun filtre par conseiller (ceux de l'utilisateur l'étaient depuis le 05/10, les 168 sont ceux
-de l'équipe) ; recompté le 16/11 à 20:50 et 20:54 : 0 sur 339. Bac à sable (base fictive) non touché. Une page ouverte
-avant 20:31 montre l'ancien état : recharger.
-**Écart de Codex corrigé (16/11)** : un onglet d'avant 20:31 renvoyait la durée vide (statut groupé) et l'API effaçait le
-90 ; depuis, une durée vide envoyée garde la valeur en base (`ecriture.php`, test AG-062). « annuler » remettrait à vide une
-durée ressaisie à 90 depuis : contrôler avant.
-**Bandeau « nouvelle version » (16/11)** : `version.json` écrit au déploiement (Pages et bac à sable), lu hors cache par
-`shared.js` ; **jamais vu en vrai** : à constater sur un téléphone (page ouverte avant un déploiement, bandeau après).
-
-**Avant le 05/12 — audit Codex du bilan mensuel (règle 33)** : consigne `ateliers-backups/documents/sources/consigne-audit-codex-bilan.md`
-(« pull » à Codex dans ateliers-backups). Le 4 de chaque mois à 09:17, « Bilan mensuel — envoi de test » et « … —
-recomptage indépendant » partent seuls (Actions d'ateliers-backups, secret `BILAN_ADRESSE_TEST`) ; essai d'octobre (15/11) : 0 écart. Rappel programmé
-le 04/12 à 09:45 pour le tableau affiché / recompté / écart. Octobre : 1 réalisé à 13 présents pour 4 inscrits (probable
-faute de saisie, signalé). Fuseau vérifié le 15/11 : MySQL et PHP en heure de Paris.
-**Bilan mensuel, défauts 3 et 4 de Codex (15/11)** : rubriques lues sans état commun (`bilan.php:121-155`) ; deux
-lancements simultanés enverraient deux fois (`bilan.php:275-285`). Risque faible tant que l'envoi part une fois à 08:00.
+**Reste à surveiller (ménage du 06/12/2026 ; le détail des anciens états est dans `git log -p CHANTIERS.md`).**
+- **AG-062** : table `durees_vides_20261116` supprimée le 06/12/2026 (mode `supprimer`, 379 ateliers, 0 durée vide) ; annulation impossible désormais.
+- **Bandeau « nouvelle version »** (`version.json` lu hors cache par `shared.js`) : jamais vu en vrai ; à constater sur un téléphone (page ouverte avant un déploiement). Non annoncé (décision du 16/11).
+- **Cloche « nouveaux ateliers »** : chacun les siens, l'Admin tous (30/11, NEWGEN `1cfae63`, NextStep `8a8e1fd`) ; à constater au prochain atelier ajouté par une collègue. Diagnostic temporaire de la cloche dans l'Admin (25/11, numéros seulement) : à retirer après lecture par l'utilisateur.
+- **Bilan mensuel** : audit Codex de la règle 33 (consigne `ateliers-backups/documents/sources/consigne-audit-codex-bilan.md`) ; envoi automatique le 5 à 08:00 (tâche Alwaysdata), mail de test et recomptage indépendant le 4 à 09:17. Défauts 3 et 4 de Codex (15/11) : rubriques sans état commun, deux lancements simultanés enverraient deux fois (risque faible).
+- **Mémoire « déjà lu »** (AG-066) : table `lectures` et sa purge à 12 mois ; vérifier qu'elles figurent au registre RGPD. Les numéros purgés avant le 21/11 restent inconnus de `meta.n_max`.
+- **Reprise D-016 (retests des 25/11 au 02/12, verdict partiel)** : rejouée en local sur données fictives (schéma d'époque `04095c1` → dump → restauration → API actuelle : OK). Non prouvé : restauration réelle (SSH Alwaysdata, copie chiffrée hors site, clé `age`), bascule sur l'hébergement de secours, CORS vers la production. **Aucune personne habilitée autre que l'utilisateur pour la reprise : risque accepté le 26/11** ; « Fraîcheur des copies » ne passe qu'environ 2 fois par jour au lieu de 3 (point fermé par l'utilisateur le 29/11). Les étapes de l'exercice de secours du 26/11 sont déclarées, non constatées.
+- **Autorisations ChatGPT** non résolues (confirmation `create_tree` encore vue malgré « Autoriser toutes les actions »). Revues Codex closes jusqu'à AG-065 : ne pas les relancer d'office.
 
 Fichier transitoire (`MD-LIB/hygiene-instructions.md`). Contradiction : `AGORA.md`.
 
@@ -178,6 +65,11 @@ repasse en `à trancher` : remettre `voulu` à la main). **Ordre de push : NextS
 si la parité n'est pas à jour ou si NextStep a des commits non poussés. **Ne pas uniformiser la charte graphique** (26/09).
 
 ## Reste ouvert
+
+- **Incident de l'hébergeur Alwaysdata du 15/12/2026 (mail du 18/12/2026)** : renouvellement des secrets en cours, suivi détaillé tenu hors de ce dépôt public. État au 18/12/2026 : l'accès de déploiement a été renouvelé et vérifié par un déploiement réussi ; le déploiement de l'API reste en échec tant que la connexion à la base avec les nouveaux identifiants n'est pas rétablie (reprise en cours). Décisions en attente de l'utilisateur : changement forcé des mots de passe de l'application ; information du DPD du CD47 et inscription au registre des violations.
+  - Fait le 18/12/2026 : clé SSH de déploiement, mot de passe et nom de l'utilisateur MySQL de production renouvelés ; `deploy-api.yml` vert de bout en bout (run 50312468868). Piège rencontré : un secret GitHub contenait une valeur collée au mauvais champ ; contrôle sans afficher le secret : lire `~/config-api.php` côté serveur et tester la connexion (longueur du mot de passe, OK/échec).
+  - Fait aussi le 18/12/2026 : clé d'import, mots de passe MySQL (principal, bac à sable) et secrets du bac à sable renouvelés ; `deploy-api.yml` et `deploy-sandbox.yml` verts (runs 50315781125, 50315785578) ; fichier temporaire effacé. Contrôle d'intégrité (`integrite-api.yml`) : `authorized_keys` vide lu comme état sain (`dbaf456`) ; il est resté rouge pour « ~/.ssh modifié depuis … » (`authorized_keys` réécrit le 18/12/2026 à 14:03 Paris, rotation de clé de l'utilisateur ; aucune action de workflow n'écrit dans `~/.ssh` du serveur) tant que la fenêtre glissante de 2 jours (`DEPUIS`) incluait le 18/12 ; vert constaté le 22/12/2026 (runs de 04:53, 05:53 et 06:53 UTC). Un rouge sur les clés SSH est de nouveau une vraie alerte. Copie chiffrée hors site (`ateliers-backups`) : en échec du 18/12 16:57 au 20/12 (clé SSH du secret périmée après la rotation), rétablie le 20/12 à 19:28 Paris par renouvellement du secret `ALWAYSDATA_SSH_KEY` ; le 19/12 n'est pas dans la branche `copies` (la copie ne prend que la dernière copie de nuit, trou accepté par l'utilisateur) ; mot de passe SSH Alwaysdata toujours actif, laissé tel quel sur décision de l'utilisateur (20/12). Registre de sécurité V0.12 publié dans `ateliers-backups` (`07f71e6`), enregistrements du 15/12 à 14h04 confirmés par l'utilisateur ; audit Codex après ce changement d'hébergement : non lancé (l'utilisateur a écarté la relecture Codex pour le script d'intégrité, 18/12). Sessions ouvertes purgées le 18/12/2026 (3 supprimées), mode maintenance levé par l'utilisateur. Changement de mot de passe imposé le 18/12/2026 aux 6 comptes de l'application (`doit_changer = 1`) ; décision de l'utilisateur : pas de notification au DPD ; entrée de registre à reporter dans `ateliers-backups` (hors de ce dépôt). Reste : comptes stagiaires (`comptes_ts`) non concernés, levée du mode maintenance après accord de l'utilisateur.
+  - Reste à renouveler (valeurs jamais écrites ici ; les générer dans le terminal Alwaysdata, les saisir à la main dans le formulaire Alwaysdata ET dans le secret GitHub, puis `shred -u ~/mdp.txt`) : `ALWAYSDATA_CLE_IMPORT` ; mot de passe MySQL de l'utilisateur principal ; mot de passe MySQL du bac à sable + `SANDBOX_DB_MOT_DE_PASSE` ; `SANDBOX_MDP_DEMO` (aucune boîte mail sur le compte, rien à renouveler de ce côté). Génération : `for n in CLE_IMPORT PRINCIPAL SBX DEMO; do echo "$n $(openssl rand -hex 16)"; done | tee ~/mdp.txt`. Équivalent PowerShell (poste Windows, non essayé ici) : `foreach($n in 'CLE_IMPORT','PRINCIPAL','SBX','DEMO'){$b=New-Object byte[] 16;[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b);"$n "+(-join($b|%{$_.ToString('x2')}))}` (affiche seulement ; à noter à la main, rien n'est écrit sur le disque). Contrôle d'une connexion MySQL : `mysql -h mysql-ateliers-numeriques.alwaysdata.net -u <utilisateur> -p -e "select 1"`. Le mode maintenance reste actif tant que la rotation n'est pas finie.
 
 **Nouveautés** : prochain `id` **41** (non annoncés : bandeau « nouvelle version », 16/11 ; avis en graphes, 19/11) ; jamais `admin: true` ; jamais 12, 16, 19, 24, 25, 26 ni 29 (publiés puis retirés).
 
@@ -306,6 +198,8 @@ superflu, `sw.js` de désinscription.
 
 ## Pistes d'amélioration
 
+**Page de connexion unique, codée le 08/12/2026 (AG-079)** : `checkPassword` renvoie `destination` (rôle ET interrupteur « accès Admin ») ; Index envoie vers `admin.html` si `admin`, Admin reprend la session de l'onglet mais fait confirmer le droit par `getComptes` ; les superviseurs figurent dans la liste d'Index (décision de l'utilisateur, 08/12/2026, qui lève celle du 26/09/2026 ; la saisie du nom a été retirée). **Réservé à l'admin, superviseur refusé côté serveur** (`API_ACTIONS_ADMIN_SEUL`, demande du 08/12/2026) : Listes (`saveLists`, `saveCompte`, `saveEmails`), Sauvegardes (`etatSauvegardes`, `copieMaintenant`), Connexions (`getLogs`, `tsStats`), purge définitive de la Corbeille (`purgerCorbeille`). Le superviseur garde Corbeille (voir, restaurer), Tickets, Logs. **Visibilité** : « Collègues » (`visibility.collegues`, visible par défaut) masquable par l'Admin sur Index (08/12/2026). Superviseurs **hors des vues d'activité des conums** (Roadmap, Dashboard, Planning, accueil Index) via `getAll.superviseurs` ; restent dans le sélecteur « Conseiller » de saisie et dans le menu de connexion (non demandé). `admin.html` garde son formulaire (signets, maintenance, liens de retour). Reste à voir par l'utilisateur au bac à sable, puis à annoncer plus tard (Nouveautés, accord requis). Réponse de Codex dans `AGORA.md`.
+
 Règle 22. Ne pas reproposer une piste écartée sans fait nouveau. **En attente** : 25/11 — **échecs intermittents du déploiement GitHub Pages** (« No artifacts named github-pages », étape `deploy-pages`). Relevé NEWGEN : 7 échecs sur les 37 derniers déploiements (15/11 → 25/11), en rafales (20/11 matin, 21/11 matin, 24/11 soir, 25/11 14:40-15:03), jamais liés à un commit. **Fait établi** : dans le run en échec `45640473832`, l'artefact existe (créé à 15:03:25) alors que `deploy-pages` l'a cherché à 15:03:26 et en a trouvé 0. Mesuré au journal du run `45660434815` : artefact finalisé à 17:04:29,01, recherché à 17:04:29,35 (0,3 s). NEWGEN a échoué 3 fois de suite à la publication du 25/11 17:00 (NextStep, mêmes minutes : succès du premier coup). **Hypothèse non vérifiée** : course côté GitHub (artefact visible avec un léger retard), cohérente avec un échec par rafales ; page d'état de GitHub inaccessible depuis cette session. **Proposé** : étape « attendre l'artefact » (interrogation de l'API jusqu'à 60 s) entre l'envoi et `deploy-pages`, dans `deploy.yml` des deux dépôts ; bénéfice : plus de relance manuelle ; charge : un petit script et un essai ; à mesurer sur les prochains déploiements. Relancer le **workflow entier** (`workflow_dispatch`), pas la seule tâche. Purge de `lectures` faite le 22/11, voir AG-066. Coupure d'urgence éprouvée sur NextStep du bac à sable le 17/11 (06:21-06:22, runs `44023528386` / `44023579101` : 3 URL en 403 puis 200).
 
 1. **Faite le 29/11/2026 — Détecter les versions de scripts oubliées avant publication.** Le garde-fou commun aux deux dépôts découvre les références locales `?v=` des balises script/link dans les pages HTML à la racine, dont `ts.html`, et couvre désormais `logic.js` dans NEWGEN. Le test Node sur dépôt Git fictif précède le garde-fou en CI. Le contrôle compare les références versionnées présentes aux deux extrémités de la plage. Il couvre aussi le chargement différé de `xlsxstyle.js` par `admin_app.js` et recense les autres chargements différés, dont le chemin `vendor/` porte la version.
@@ -324,114 +218,54 @@ Règle 22. Ne pas reproposer une piste écartée sans fait nouveau. **En attente
 - 10/10 — progression début → fin de cycle dans les avis — « pour l'instant », à reprendre quand un cycle sera bouclé.
 - 12/10 — synchroniser l'import Outlook PC ↔ téléphone — « trop compliqué » : passerait par le serveur (donnée personnelle).
 - 12/10 — envoi du .ics par mail ou bouton de partage — « reste manuel » : une seule étape gagnée.
+- 20/12 — désactiver (ou renouveler) le mot de passe SSH Alwaysdata après le piratage du 18/12, puis supprimer le secret `ALWAYSDATA_SSH_PASSWORD` — « laisse tomber » : accès par clé seule déjà utilisé partout, aucun workflow n'emploie le mot de passe ; à reprendre sur fait nouveau (connexion suspecte par mot de passe, nouvel incident).
 
-## Retest du 25/11/2026 — reprise de l'API et de la base communes (NEWGEN + NextStep)
+## Retest du 06/12/2026 — reprise sur le delta du suivi des collègues
+Version testée : 44427255d5bc391d5af7037f3148a4274325f6e9
+Données : fictives
+Verdict : échec
+Testeur : Codex, session du 06/12/2026
+Preuves : Lecture du delta depuis `10d455a`. CI verte pour [api-tests PHP sur MySQL jetable](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/47682037021) et [Node, e2e Playwright, test et garde-fou de cache](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/47682036985) au SHA `44427255d5bc391d5af7037f3148a4274325f6e9`. Sur une seule instance MySQL 8 isolée et avec l’API NEWGEN commune, `mysqldump` et la restauration de la copie fictive issue du schéma `10d455a` ont rendu 0. À l’ouverture de la version actuelle, les tables du suivi passent de 0 à 3. Les 5 ateliers et leurs champs d’origine, les 3 comptes, la configuration témoin et la table de garde correspondent à la copie (`cmp` 0). Chromium sur les deux chemins Pages reproduits en HTTPS local a connecté les quatre profils testés (Conseiller et Admin dans chaque client), avec 5 ateliers relus en HTTP 200. CORS a permis la lecture depuis l’origine commune GitHub Pages et bloqué côté navigateur la lecture depuis l’origine tierce fictive malgré HTTP 200. Dans chaque client, une création et un rattachement par l’interface, puis le rejeu strict du rattachement depuis l’autre client, ont donné 1 fiche et 1 passage par cas sans doublon. Chaque client a supprimé une fiche et restauré celle supprimée par l’autre (HTTP 200, 1 passage restauré et 0 perdu dans chaque cas). État partagé final de ce parcours : 2 fiches, 2 passages, 0 en Corbeille. Le passage Chromium groupé a rendu 2 après interruption du harnais pendant l’attente du corps de la réponse de déconnexion. Le contrôle des déconnexions en série a rendu 0, avec HTTP 200 et 1 → 0 clé de copie nominative dans chaque client. Purge sur connexion réussie (code 0) : 4 → 2 fiches et passages de test, 2 → 1 entrée en Corbeille. Le cas récent et celui de l’atelier déplacé restent, le passage ancien d’atelier disparu et le passage ancien sans date sortent. Les 2 fiches témoins restent. Le mode local `scripts/durees-vides.php supprimer` a rendu 0 deux fois. Seule la table `durees_vides_20261116` disparaît, le journal gagne une ligne au total, les autres tables sont identiques (`cmp` 0), dont 1 durée vide sur 5. Cloche au premier chargement, avec le n° 1 déjà vu : Conseiller 2/2 (n° 2 et 4, animation et co-animation), Admin 3/4 (n° 2, 3 et 4). Le n° 5 attribué à l’Admin lui-même est filtré dans les deux clients (`utils.js:746`).
+Limites : Exercice de secours hébergé non chronométré. Accès Pages, Alwaysdata, dépôt de copies et clé à confirmer par la personne habilitée. Aucune donnée réelle lue. Pages et CORS rejoués localement, sans bascule hébergée ni workflow SSH. Les suites déjà couvertes par la CI, les parcours d’import et d’export CSV, `bilan --chiffres` et l’arrivée de nouveaux ateliers pendant une session ouverte n’ont pas été rejoués.
 
-Version testée : 6ebf0ada7ded73c3c4b876eed902ecfa1f45a7c5
+
+## Retest du 06/12/2026 — correction de la cloche Admin
+Version testée : f49f421add13b97b608474cb40b62b0ec355be6c
+Données : fictives
+Verdict : réussi
+Testeur : Claude, session ccr-a3cd0f54-lu0ewj, 06/12/2026
+Preuves : delta depuis 0a1040c limité à utils.js, utils.test.js et la version de utils.js dans les pages (v87 → v88) ; CI de ce SHA citée sans relance : Parité, Push on main, Déploiement du bac à sable, Semgrep, Deploy to GitHub Pages : success ; `node --check utils.js` code 0 ; `node --test utils.test.js` code 0 (« cloche au premier chargement » : Admin 4 sur 4 [2, 3, 4, 5], Conseiller 2 sur 2 [2, 4], sans identité 0) ; mutation (exclusion `e.conseiller !== moi` rétablie dans `nouveauxDepuis`) : le test Admin échoue, copie restaurée (`git status` propre) ; reprise (migration, suivi des collègues, Corbeille, purge) : voir le bloc du 06/12/2026.
+Limites : test unitaire sur jeu fictif seulement ; pas de rendu de la cloche au navigateur ni de parcours de bout en bout ; aucune donnée réelle ; page Admin sur téléphone non vue.
+
+## Retest du 09/12/2026 — droits et connexion
+Version testée : f93a57f80770571644cc4e206d1ca8c55378db2e
+Données : fictives
+Verdict : échec
+Testeur : Codex, session du 09/12/2026
+Preuves : Delta depuis `f49f421`. Sur une seule base MySQL fictive avec l’API PHP commune, Chromium a ouvert les deux clients. Pour chaque client, une seule authentification HTTP 200 mène le conseiller vers Index, l’Admin et le superviseur vers Admin, sans second formulaire. Le superviseur figure dans le menu Index comme décidé le 08/12 (AG-079). Après retrait, le menu passe de 4 à 3 noms, le conseiller retiré ne peut plus se connecter et ses anciens jetons sont révoqués. L’Admin et le superviseur gardent leurs comptes même retirés de la liste d’activité. Pour chaque client, le conseiller et le superviseur obtiennent chacun 8 refus d’API (HTTP 200, `ok:false`) sur les actions dédiées de Listes, Sauvegardes, Connexions et purge de la Corbeille. L’Admin passe, purge 1 atelier fictif par client et crée une copie locale fictive, listée depuis l’autre client (intégrité de l’archive, `gzip -t` 0). **Écarts qui motivent l’échec** : le serveur accepte encore deux écritures génériques de Listes par le superviseur, avec modification constatée à la relecture depuis les deux clients (`api/lib/api.php:44–47,153–161,222–224` et `api/lib/ecriture.php:483–490` dans NEWGEN). Les valeurs fictives ont été remises à leur état initial. L’accueil Index écarte bien le superviseur (3 tuiles, 1 atelier). La Roadmap l’écarte du filtre mais affiche 9 participations au lieu de 2. Le Planning l’affiche en Mois et Semaine. Le Dashboard affiche sa barre (2 catégories au lieu de 1). Atelier témoin du superviseur : 7 participations. Roadmap `shared.js:6543–6555`, Planning `shared.js:6322,6334`, Dashboard `shared.js:7077,7850`. Premier passage code 2 sur des sélecteurs du harnais de Planning et Dashboard. Contrôles restants repris avec ces sélecteurs corrigés, code 1 pour écarts mesurés, aucun contrôle interrompu lors de cette reprise. CI verte citée sans relance : [Pages (Node, cache-busting, Playwright)](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/48140456934) et [bac à sable (tests PHP sur MySQL jetable)](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/48140457277) au SHA testé. [Déploiement API](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/48138150096) au dernier SHA serveur `5854c2662ad04a70652575c19a54153acafd8892`, sans différence dans `api/` et `api-tests/` depuis.
+Limites : Aucun accès réel lu. Clients exécutés dans Chromium avec routage local, sans accès à Pages ni à Alwaysdata. Exercice de reprise, parcours général du suivi des collègues, restauration de Corbeille, accès Admin désactivé et changement de mot de passe non rejoués.
+
+Suite du retest du 09/12/2026 (correction, 09/12/2026) : `setConfig`/`saveConfig` : un non-admin n'écrit que les clés d'une liste fermée comparées telles quelles (`API_CLES_CONFIG_NON_ADMIN`, `api.php` ; une liste de refus laissait passer les variantes de casse, d'accents ou d'espace que MySQL tient pour la même clé, 2e retest Codex du 09/12) ; ateliers des superviseurs écartés de Roadmap, Planning et Dashboard (`entriesActivite`, `app.js`/`admin_app.js`, décision AG-079 du 08/12). Tests : `api-tests/api.test.php`, `e2e/connexion-unique.spec.js`. Carte, Bingo, Agenda, Calendrier, Historique n'ont pas été touchés : à confirmer par l'utilisateur s'ils comptent comme « vues d'activité ».
+
+## Retest du 09/12/2026 — correction des droits de Listes et des vues d'activité
+Version testée : 3c5ece19f18ad9c4e0d791eaa341e9bd6b56f594
+Données : fictives
+Verdict : échec
+Testeur : Codex, session du 09/12/2026
+Preuves : Delta depuis `f93a57f` : droits de Listes et vues d’activité, tests et versions de cache, avec documentation de retest et métadonnées de parité côté NEWGEN. Même base MySQL fictive avec les comptes conseiller, superviseur et Admin du premier retest. L’API commune fournit toujours les deux ateliers témoins (2 et 7 participations). Sur HTTP local, `setConfig` et `saveConfig` refusent la clé canonique testée au conseiller et au superviseur (2 refus chacun), l’Admin passe (2 écritures persistées). La lecture des chemins d’écriture de Listes accessibles par session n’a identifié que ces deux actions génériques. **Écart qui motive l’échec** : les deux actions acceptent encore des variantes de la clé que MySQL considère équivalentes. Les 4 écritures d’un superviseur sont acceptées et constatées à la relecture depuis chaque client (HTTP 200, `ok:true`). Le conseiller est refusé. La comparaison d’autorisation et la collation de la base diffèrent (`api/lib/api.php:166–170`, `api/lib/ecriture.php:478–489`, `api/lib/schema.sql:56–60`, dans NEWGEN). Les valeurs fictives initiales ont été restaurées et relues après chaque essai. Les trois vues passent dans Chromium, côté Index et Admin : Roadmap 2 participations, Planning 0 présence du superviseur en Mois et Semaine, Dashboard 1 catégorie et 2 participations. L’atelier témoin du superviseur contribue 0 dans les trois vues. `app.js:305,754–759` et `admin_app.js:253,636–640`. Premier passage code 2 avec écarts d’autorisation mesurés et une mesure des vues perturbée par l’initialisation de session et le temps d’animation. Reprise ciblée des seules vues restantes après correction du harnais, code 0. CI verte citée sans relance : [Pages (Node, Playwright, cache)](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/48273440295) et [API commune (PHP sur MySQL jetable, copie de l’API et vérification de réponse déployée)](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/48273440284) au SHA testé.
+Limites : Rejeu limité au delta des deux défauts, sur l’API et les clients locaux. Connexion unique, orientation par rôle, retrait d’un conseiller, droits Admin généraux et actions dédiées déjà vérifiés le 09/12. Aucune donnée réelle ni accès direct à Alwaysdata. Variantes de clés et cas d’animation en équipe hors du jeu testé non vérifiés.
+
+## Retest du 09/12/2026 — correction des variantes de clé de Listes
+Version testée : 42b52f46d5b26fadc69e701336a4413b9f2cd586
+Données : fictives
+Verdict : réussi
+Testeur : Codex, session du 09/12/2026
+Preuves : Depuis `3c5ece1`, la correction des droits touche `api/lib/api.php` et `api-tests/api.test.php`. « Espace conseiller » ajoute un lien vers Index avec la session existante. Mentimeter modifie la validation des URL d’atelier, y compris dans `api/lib/ecriture.php`. Ces deux changements ne modifient pas les droits de rôle. Rejeu HTTP sur la même base MySQL fictive et les mêmes comptes actifs du premier retest, avec les deux identifiants de site. Pour chaque site et chaque action (`setConfig`, `saveConfig`), le conseiller et le superviseur ont chacun 10/10 refus explicites (HTTP 200, `ok:false`) sans changement de la table `config` : une clé canonique et neuf variantes, dont sept équivalentes en MySQL `utf8mb4_unicode_ci`. Le superviseur écrit les quatre clés exactes de la liste fermée (4/4) et se voit refuser les quatre variantes testées d’une clé de cette liste. Le conseiller est refusé sur les quatre clés autorisées au superviseur, conformément au contrôle de rôle. L’Admin passe 5/5, avec la clé de Listes témoin et les quatre clés de configuration. Écritures positives relues en SQL, valeurs fictives remises à l’état initial après chaque essai, table `config` strictement identique avant/après. Rejeu code 0, aucun écart. Lecture des chemins de clés dans NEWGEN : `api/lib/api.php:51,157–170,232–237` mène aux deux seules écritures génériques de Listes identifiées. `getConfig` filtre des clés en lecture (`api/lib/api.php:621–628`). `marquerLu` valide des clés pour la table `lectures` (`api/lib/lectures.php:83–88,119–123`). Le contrôle de clés dans `api/lib/import.php:333–335` valide le format d’import. CI verte citée sans relance : [Pages (Node, Playwright, cache)](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/48359720270) et [API commune (PHP sur MySQL jetable, copie de l’API et vérification de réponse déployée)](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/48359720426) au SHA testé.
+Limites : Contrôle des écritures via l’API HTTP locale. Les vues d’activité, les parcours de connexion et les actions dédiées déjà validés sont hors de ce rejeu. Vérification du déploiement API par GitHub Actions, sans accès direct à Alwaysdata. Aucune donnée réelle lue.
+
+## Retest du 20/12/2026 — reprise ciblée du contrôle d’intégrité
+Version testée : 1d7985ee5e458fa73cb486b22ea840d917cdd96e
 Données : fictives
 Verdict : partiel
-Preuves :
-- Diff 04095c1 → 6ebf0ad lu : touchent la reprise le schéma (`tickets_messages`, colonne `structure_partenaire`, `schema.sql`), les actions de journal importables (`creerAtelier`, `majAtelier`, `import.php`), l'alerte de fraîcheur des copies (`copies-fraicheur.yml`, `fraicheur-copies.sh`) et `deploy.yml`. `copie.php` / `sauvegarde.php` (export) : inchangés ; l'export est un `mysqldump` de toute la base, la nouvelle table y entre sans liste à tenir à jour.
-- Suites PHP sur MariaDB 10.11 jetable : api 496 ok, sauvegarde 6, import 28, bilan 20, rappels 11, sandbox 9, 0 échec ; Node : fraicheur 7, integrite 12, veilleur 18, 0 échec.
-- Reprise simulée : ancienne version (04095c1, schéma d'époque) crée atelier, ticket et réponse fictifs → export `mysqldump` aux options de `copie.php` (« Dump completed » présent) → restauration dans une base neuve → nouvelle version (6ebf0ad) : colonne et table absentes avant tout appel, créées à l'usage ; atelier restauré relu avec `structure_partenaire` vide ; réponse d'avant le fil reprise comme 1er message ; commentaires auteur et admin ajoutés (statut inchangé) ; structure enregistrée, refusée avec un co-animateur conseiller ; journal `majAtelier`. 14/14. Export de la base migrée : `tickets_messages` incluse, restauration à neuf relue (3 messages, 1 ticket, 1 atelier avec structure).
-- Commun NextStep : même API et même base, un seul jeu de vérifications (voir son CHANTIERS). Déploiements relevés : `deploy-api.yml` ✅ 17:01 UTC sur 9efefbc (code API identique à 6ebf0ad) ; « Fraîcheur des copies » : 2 exécutions ✅ (manuelle 24/11, planifiée 25/11 14:32 UTC).
-Limites :
-- Restauration complète de bout en bout (SSH Alwaysdata, copie chiffrée hors site, clé de déchiffrement) non rejouée : aucun fichier de la chaîne n'a changé, et ces accès exigent des secrets absents d'ici. « Accès et copie hors site à confirmer » reste donc non confirmé.
-- La fraîcheur réelle des copies et la lecture SSH n'ont pas été vérifiées : seul le script est testé, avec horloge figée et dates fictives. Une exécution planifiée est observée sur 1 jour : pas encore une surveillance (règle 36).
-- MariaDB local (10.11), pas le MySQL d'Alwaysdata ni celui de la CI ; la production n'a pas été touchée.
-- Pages github.io inaccessibles depuis cette session (proxy, 403) : l'accès Pages réel et le CORS vers la production n'ont pas été éprouvés ; CORS testé en local seulement (en-tête limité à github.io, suite api).
-- Bac à sable et mail non testés. Aucune « référence validée » : décision de l'utilisateur.
-
-## Retest du 25/11/2026 (2ᵉ passage) — reprise de l'API et de la base communes, version 39aee62
-
-Version testée : 39aee620db29c7b8b17be28067979f273aa65898
-Données : fictives
-Verdict : partiel
-Preuves :
-- Diff : depuis 6ebf0ad (1er retest), seul `CHANTIERS.md` change (+17 lignes) ; aucun fichier de code. Le périmètre de reprise de 04095c1 → 39aee62 est donc celui du 1er retest : schéma (`tickets_messages`, `structure_partenaire`), actions de journal importables, alerte de fraîcheur des copies, `deploy.yml` ; `copie.php` / `sauvegarde.php` inchangés.
-- Rejoué à ce SHA, MariaDB 10.11 jetable : suites PHP api 496, sauvegarde 6, import 28, bilan 20, rappels 11, sandbox 9, 0 échec ; Node fraîcheur 7, intégrité 12, veilleur 18, 0 échec.
-- Reprise simulée rejouée de bout en bout : ancienne version 04095c1 (données fictives) → `mysqldump` aux options de `copie.php` (« Dump completed ») → restauration dans une base neuve → code 39aee62 : 14/14 (table et colonne créées à l'usage, atelier et ticket relus, réponse d'avant le fil reprise, commentaires auteur et admin, structure partenaire, journal `majAtelier`).
-- Observation : « Fraîcheur des copies » n'a que 2 exécutions (manuelle 24/11 20:44 UTC, planifiée 25/11 14:32 UTC) ; le passage prévu à 16:23 UTC n'apparaît pas. Hypothèse non vérifiée : planification GitHub retardée ou abandonnée.
-Limites :
-- Restauration complète réelle (SSH Alwaysdata, copie chiffrée hors site, clé de déchiffrement) non rejouée : aucun fichier de la chaîne n'a changé et les secrets sont absents ; « accès et copie hors site à confirmer » reste non confirmé.
-- La fraîcheur réelle des copies n'est pas vérifiée (script testé à horloge figée) ; la planification n'est pas fiable à ce jour (voir observation), donc pas une surveillance (règle 36).
-- MariaDB local, pas le MySQL d'Alwaysdata ni celui de la CI ; production non touchée.
-- `github.io` inaccessible depuis la session (proxy, 403) : accès Pages et CORS réels non éprouvés, CORS testé en local seulement.
-- Aucune « référence validée » : décision de l'utilisateur.
-
-## Retest du 26/11/2026 — reprise commune NEWGEN et NextStep en local
-
-Version testée : 39aee620db29c7b8b17be28067979f273aa65898
-Données : fictives
-Verdict : partiel
-Preuves :
-- [V] Le 26/11/2026 vers 00 h 03 (Paris), base fictive créée avec NEWGEN `04095c1`, exportée par `mariadb-dump` puis restaurée dans une base MariaDB 10.11 neuve. Avant l'essai, la cible contenait le ticket fictif et la table `tickets_messages` était absente.
-- [V] Chromium a ouvert NextStep `238e3ac` et utilisé l'API PHP NEWGEN `39aee62`, servie sur la même origine locale. Le parcours Admin a lu le ticket restauré et sa réponse d'avant sauvegarde, puis ajouté un commentaire. L'application a affiché le commentaire. Une requête MariaDB a confirmé une seule ligne correspondante dans la cible et l'absence de la table de messages dans la base source.
-Limites :
-- La reprise fonctionnelle commune est vérifiée en local pour ce parcours Admin. La récupération de la copie chiffrée hors site et la bascule sur l'hébergement de secours, dont CORS si les origines diffèrent, restent à vérifier. Les URL de test sont locales. La production et les références techniques sont conservées.
-
-## Retest du 26/11/2026 — NEWGEN `067d0a8`, reprise commune sur deux origines (D-016)
-
-Version testée : 067d0a858cae0dd396202fed634067538c4b5823
-Données : fictives
-Verdict : partiel
-Preuves :
-- Diff `04095c1` → `067d0a8` : colonne `structure_partenaire`, table `tickets_messages`, actions `creerAtelier` et `majAtelier` acceptées à l'import, contrôle de fraîcheur et attente de l'artefact Pages. Les générateurs de copie et d'export existants sont inchangés. Depuis le code déjà essayé à `39aee62`, seul `CHANTIERS.md` évolue. Le contrôle ciblé reprend donc l'état d'un schéma ancien, sans répéter le cycle de copie et de restauration.
-- Une base MariaDB 11.8 jetable créée à partir du schéma `04095c1` contenait un atelier et un ticket fictifs, sans la colonne ni la table nouvelles. Avec Chromium, origine Pages et origine de l'API distinctes, routées exclusivement vers localhost, le conseiller NEWGEN a relu l'atelier et enregistré une structure. L'Admin a lu la réponse historique et ajouté un commentaire en gardant le statut « En cours ». MariaDB confirme la structure, le journal `majAtelier` et les deux messages. NextStep a ensuite utilisé cette même API et cette même base. Le contrôle final compte un atelier, un ticket et trois messages distincts, avec des connexions des deux applications.
-- Sur données fictives, import XLSX des deux actions de journal réussi, 7/7 contrôles de fraîcheur réussis à horloge figée, attente Pages vérifiée avec artefact visible au 3e appel et absent après 12 appels. La boucle d'attente est commune à NextStep.
-- En lecture seule, Pages Index et Admin répondent HTTP 200. L'API actuelle annonce `Access-Control-Allow-Origin: https://maswaddpt47-cmyk.github.io`. Sur l'API PHP locale, 11 requêtes de Chromium depuis cette origine ont été acceptées. Le navigateur a bloqué la lecture depuis une autre origine fictive. L'exécution planifiée listée le 26/11/2026 à 01 h 29 (Paris) a réussi ses étapes SSH et contrôle de fraîcheur. Seuls les états d'exécution ont été consultés. [Exécution GitHub Actions](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/45729140773)
-Limites :
-- Le verdict de la routine planifiée ne donne ni l'horodatage exact du point de reprise hors site ni la preuve de sa récupération ou de son déchiffrement. Les accès de secours d'une personne habilitée, le MySQL d'Alwaysdata et la reprise effective sous un jour restent à éprouver. Première étape : confirmer les accès de secours et relever la date du dernier point hors site utilisable auprès du responsable habilité, sans ouvrir les données.
-
-## Retest du 26/11/2026 — exercice de secours NEWGEN et NextStep (résultats de l'utilisateur)
-
-Version testée : 01b859c73a5bc3887743ad9e57da3bea049a7543
-Données : fictives
-Verdict : partiel
-Preuves :
-- Source : document « Exercice de secours NEWGEN et NextStep » rempli par l'utilisateur, le 26/11/2026 (case « date » vide dans le document ; date déduite des relevés). **Tout est déclaré, non vérifié par Claude** (règle 54) : aucun accès SSH, phpMyAdmin, coffre ni secret côté session ; aucun contenu de copie lu.
-- Étape 1 — connexion Alwaysdata avec 2FA, codes de secours dans le gestionnaire de mots de passe : OK (déclaré).
-- Étape 2 — SSH, `ls ~/sauvegardes/` et lecture du marqueur : OK. Copie de nuit relevée `ateliers-2026-11-26_030041.sql.gz` ; marqueur de la copie chiffrée daté 2026-11-26 11:56:10 (fuseau non précisé), soit moins de 26 h (déclaré).
-- Étape 3 — phpMyAdmin en lecture seule : base chargée, tables visibles dont `tickets_messages` : OK (déclaré).
-- Étape 4 — dépôt privé `ateliers-backups`, branche `copies` : « 91 fichiers, 90 jours au plus / 1 hour ago » au 2026-11-26 : OK. Seule ligne que Codex peut vérifier (métadonnées).
-- Étape 5 — clé de déchiffrement `age` rangée hors GitHub et hors Alwaysdata (coffre + copie hors ligne), test réussi sur un fichier fictif : OK (déclaré).
-- Étape 6 — `age -d … | gzip -t` sur une copie réelle, sans lecture : « OK » : déclaré.
-- Étape 7 — secrets GitHub `ALWAYSDATA_SSH_KEY` et `ALWAYSDATA_COMPTE` présents de NEWGEN (noms seulement) : OK (déclaré).
-- Étape 8 — hébergement de secours : nom retenu, accès créés d'avance ; bascule = changer `API_PROD_URL` (`utils.js` de NextStep) et l'origine autorisée de la nouvelle API : OK (déclaré).
-- Étape 9 — personne habilitée autre que l'utilisateur : **aucune**. Seule étape qui n'est pas un « oui ».
-Limites :
-- Ce retest ne prouve que ce que l'utilisateur déclare : sauf l'étape 4 (vérifiable par Codex), rien n'a été constaté par une session.
-- La bascule sur l'hébergement de secours n'est pas essayée, seulement préparée (étape 8). La planification de « Fraîcheur des copies » reste non vérifiée (voir le retest du 25/11, passage à 16:23 UTC manquant).
-- Risque ouvert : aucune personne habilitée autre que l'utilisateur pour la reprise (étape 9). **Risque accepté par l'utilisateur le 26/11/2026** (sa décision) ; à réexaminer s'il désigne quelqu'un.
-- Aucune « référence validée » : décision de l'utilisateur.
-
-**29/11/2026 — tri par ordre de saisie dans l'Historique (demande de l'utilisateur)** : boutons « Date » et « Saisie » ; « Saisie » trie sur `_n`, le numéro attribué à la création (aucune heure de saisie n'est stockée), sans numéro lisible en dernier. NEWGEN `21a2ecf` + `bdfb73b` (`utils.js` v76, `shared.js` v358), NextStep `d4a8193` + `50bcf97` (v73, v332), déploiements ✅. **Validé à l'écran par l'utilisateur le 29/11.** Pas de bloc AGORA (tri, aucun calcul ni chiffre) ; annonce Nouveautés non décidée. Piège : `utils.js` est aussi chargé par `avis.html` et `ts.html` — bumper son `?v=` dans toutes les pages (le garde-fou CI l'a rappelé). Limite : l'ordre des anciens ateliers importés suit leur ancien numéro (hypothèse non vérifiée).
-
-**29/11/2026, 17:23 (Paris) — comptage des exécutions de « Fraîcheur des copies » (règle 36)** : constat de l'utilisateur sur les captures de la page Actions (« 10 workflow runs »). 1 exécution manuelle (24/11 21:44) + **9 planifiées, toutes vertes** : 25/11 15:32 ; 26/11 01:29 et 14:59 ; 27/11 01:39 et 14:58 ; 28/11 01:06, 14:11 et 23:30 ; 29/11 14:29 (heures de Paris, relevées sur les captures). Fait établi : le plus long intervalle entre deux passages est de 15 h (28/11 23:30 → 29/11 14:29), sous le seuil de 26 h : une copie trop vieille serait donc vue dans la journée. Écart avec la planification écrite (`cron '23 4,10,16 * * *'`, soit 05:23, 11:23, 17:23 à Paris) : environ 2 passages par jour au lieu de 3, et **aucun aux heures prévues** (ils tombent vers 01:00 et 14:30). Cause non établie ; hypothèse non vérifiée : planification GitHub au mieux (retards, passages perdus). Vert = le script a répondu « OK » (copie de nuit et copie hors site de moins de 26 h) ; je n'ai pas relu les journaux. **Statut : surveillance observée et fonctionnelle, pas garantie à heure fixe.** Reste manuel : essai de la fausse alerte (`test_alerte`) pour confirmer l'arrivée du mail.
-
-**29/11/2026, 17:26 (Paris) — essai de la fausse alerte « Fraîcheur des copies » : mail reçu.** Exécution manuelle #11 (`test_alerte`, run `46283836614`, lancée à 17:24 Paris) : échec volontaire constaté au journal (« ALERTE (TEST) … aucune anomalie réelle »). Constat de l'utilisateur : le mail de GitHub « Fraîcheur des copies : All jobs have failed » est arrivé, capture à 17:26, donc moins de 2 minutes après le lancement (d'abord non vu à 17:25, puis reçu). **Prouvé** : un échec de ce workflow lancé à la main prévient l'utilisateur par mail. **Pas prouvé** : le même mail pour une exécution *planifiée* en échec (les passages réels ont tous été verts, aucun échec réel n'a encore été observé) ; hypothèse non vérifiée : GitHub notifie la personne dont l'identité a modifié le cron, ici la même. Un mail peut arriver avec quelques minutes de retard : ne pas conclure à l'absence avant ~10 min.
-**29/11/2026 — point « heures de passage de Fraîcheur des copies » fermé par l'utilisateur.** Écart constaté : environ 2 passages par jour vers 01:00 et 14:30 (Paris) au lieu des 3 prévus à 05:23, 11:23 et 17:23. Décision : **accepté tel quel**, aucune enquête ni modification du cron. Raisons consignées : plus long intervalle observé 15 h, sous le seuil de 26 h ; l'alerte par mail est éprouvée sur un échec manuel. Cause non établie (hypothèse non vérifiée : planification GitHub au mieux). À rouvrir seulement si un intervalle dépasse 26 h ou si un échec planifié ne déclenche aucun mail.
-
-## Retest du 02/12/2026 — reprise ciblée D-016
-
-Version testée : 10d455aabbd53f85194ce7de3cf2655973dd38bd
-Données : fictives
-Verdict : partiel
-Preuves : Le diff depuis 098fa99 porte sur l’Historique et le contrôle de déploiement. Sur deux origines locales distinctes, Pages et API fictive, CORS permet aux parcours conseiller et admin de charger 2026 et 2027. Les tuiles affichent les deux années et réagissent aux tris Date et Saisie. Pour les deux ateliers fictifs, le XLSX et l’aperçu d’impression suivent Saisie avec les dates complètes, et l’ICS reste chronologique. Les 189 tests Node ciblés passent, dont les quatre cas Git fictifs du garde-fou, qui accepte aussi la plage demandée. Les quatre pages publiques répondent en HTTP 200 et le manifeste identifie le SHA testé. Le contrôle planifié « Fraîcheur des copies » du 02/12/2026 à 09:03 (Paris) a réussi ([exécution GitHub Actions](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/46837829572)). La tête de la branche copies porte un commit daté du même jour à 08:18 (Paris).
-Limites : Le diff conserve l’API, les imports, le stockage et la chaîne de sauvegarde. Les métadonnées attestent l’activité du contrôle et de la branche. Le dernier point hors site utilisable reste à dater. L’exercice d’accès du 26/11/2026 est déclaré. Faire confirmer par la personne habilitée les accès Pages, Alwaysdata, dépôt de copies et clé, puis chronométrer une bascule isolée sur données fictives. Pour l’exercice, pointer les deux clients vers la même URL API de secours (utils.js) et autoriser l’origine Pages exacte sur l’API de secours (api/index.php). Le délai de reprise sous un jour reste à éprouver.
-
-**30/11/2026 — cloche « nouveaux ateliers » : chacun les siens, l'Admin tous (demande de l'utilisateur).** Avant : sur l'Index, la cloche signalait les ateliers créés par *d'autres* et excluait les siens. Maintenant : sur l'Index, un conseiller ne voit que les nouveaux ateliers **à son nom, animés ou co-animés** (`nouveauxDepuis(…, siens)`), jamais ceux des collègues ; sans identité connue, rien ; la page Admin garde la règle d'avant (tous les ateliers d'autres). Pas de bloc AGORA : compteur d'alerte (décision du 23/11). Tests : unitaires (3 cas) et navigateur (« l'atelier d'une collègue n'est jamais signalé »), mutation rejetée. Fixtures de `e2e/lu-serveur.spec.js` (et `saisie-session.spec.js`, NEWGEN) : l'atelier « nouveau » est ajouté à son nom. **Limites** : un atelier créé par le conseiller lui-même depuis un autre appareil est signalé une fois (on ne sait pas qui a créé) ; le chemin du rafraîchissement en cours de session (filtre `nouvs` d'`app.js`) n'a pas de test navigateur dédié (hypothèse non vérifiée). Mon premier essai du jour, un tri « Saisie » réservé à l'Admin, était une mauvaise lecture de la demande : retiré avant publication, le tri reste tel que validé.
-
-**À constater au prochain atelier ajouté (30/11/2026)** : cloche « ses ateliers » en production (NEWGEN `1cfae63`, NextStep `8a8e1fd`). Attendu : le conseiller dont le nom est sur l'atelier voit la cloche sur l'Index, les autres conseillers non, l'Admin la voit sur sa page. À noter par l'utilisateur ; je ne crée aucun atelier, même fictif, en production. Le diagnostic temporaire de la cloche dans l'Admin (ligne sous le menu) est toujours à lire à cette occasion, puis à retirer.
-
-**04/12/2026, 18:08 — vérification du mail de test du bilan mensuel de novembre 2026 (envoi automatique le 05/12).** Source : 4 captures de l'utilisateur. Recompté par commande : les totaux sont cohérents en interne (statuts 33 = 27+0+4+1+1 ; octobre 21 ; écarts exacts ; taux 112,2 % et 85,9 % ; tableaux par conseiller et par partenaire = 27 réalisés, 33 au total, 304 présents, 271 inscrits). **Incohérences relevées** : (1) un conseiller à 283 % de présence (102 présents pour 36 inscrits, 4 ateliers réalisés), cause du 112 % global, non signalée aux « Points d'attention » ; (2) « UNA » et « UNA 47 » comptés comme deux partenaires (même structure, hypothèse non vérifiée) ; (3) bases inégales dans « Qualité » : « Objectif atteint » 23 sur 27 fiches et « Suite à donner » 18 sur 27 sans mention des « sans réponse », alors que « Plus à l'aise » l'affiche ; « 7 sur 14 avis (1 sans réponse) » garde les 14 au dénominateur. **L'utilisateur déclare les incohérences corrigées** (lesquelles précisément : non indiqué ; déclaré, non vérifié). **Non prouvé** : comparaison avec le recomptage indépendant d'ateliers-backups (chiffres non reçus) ; audit Codex du bilan (règle 33, avant le 05/12) non constaté. À faire avant l'envoi : relancer le mail de test après correction et le recompter, puis confronter au recomptage indépendant.
-
-**04/12/2026, soir — bilan de novembre : « UNA » corrigé (déclaré par l'utilisateur, non vérifié).** Les lignes « UNA » et « UNA 47 » étaient comptées séparément ; l'utilisateur déclare l'avoir corrigé (fusion ou renommage non précisé). À constater sur le prochain mail de test. Audit Codex du 04/12 (rapport reçu) : 28 lignes comparées à écart 0, 40 indéterminées (valeurs non fournies), aucun écart non nul ; il recommande de différer l'envoi tant que le taux supérieur à 100 % (un atelier à 70 présents pour 4 inscrits, hors lequel le taux tombe à 87,6 %) n'est pas expliqué ou corrigé. La décision d'envoyer ou de différer appartient à l'utilisateur.
-
-**04/12/2026, 18:50 — bilan de novembre : vérification avant l'envoi abandonnée par l'utilisateur (« trop compliqué »).** L'envoi réel part le 05/12 à 08:00 (tâche Alwaysdata `0 8 5 * *`) **sans nouveau mail de test ni recomptage après sa correction** : les derniers runs d'`ateliers-backups` (recomptage et envoi de test, 18:02 et 18:03 Paris) précèdent la correction déclarée (saisie, « UNA »), dont l'effet sur les chiffres n'est donc **pas constaté**. Audit Codex du 04/12 : recommandait de différer tant que le taux > 100 % n'était pas expliqué ou corrigé ; l'utilisateur déclare les taux corrigés, non vérifié. Décision de l'utilisateur, risque accepté. Si l'envie revient : lancer « recomptage indépendant » puis « envoi de test » avec `mois` = `2026-11` (Actions d'ateliers-backups) et comparer ; le même contrôle reste possible après l'envoi sur le mois écoulé.
-
-**04/12/2026, soir — deux changements prêts, NON déployés, à publier APRÈS l'envoi du bilan du 05/12 à 08:00 (décision de l'utilisateur).** Code sur la branche de session `ccr-2eb26db7-ssnvew` (NEWGEN `58c954c` et `ad72ed0`, NextStep `e403d50`) ; `main` n'a pas ce code, donc aucun déploiement ne touche `bilan.php` avant l'envoi. **Après 08:00 le 05/12** : fusionner la branche dans `main` des deux dépôts, déployer, vérifier. (1) `bilan.php --chiffres` (AG-072) : JSON de nombres du mail, mêmes clés que le recomptage de Codex ; essai de bout en bout sur données fictives : 114 clés communes sans écart (09/2026), 101 (04/2026), 10 écarts sur 06/2026 tous dus à un statut `réalisé` en minuscules (le mail le compte réalisé, le recomptage « autre statut ») ; question de définition ouverte (voir AG-072). Reste à écrire : le workflow de comparaison dans `ateliers-backups` (accès en écriture à confirmer). (2) **Inscrits alignés sur les présents** quand ceux-ci sont plus nombreux (règle simple de l'utilisateur, sans bloc AGORA : AG-073 ouvert puis retiré le jour même) : règle serveur dans `api_valider_atelier` (toute voie d'écriture) et même règle avant l'envoi côté écran (`alignerInscrits`, `utils.js`, message « Inscrits portés à N pour égaler les présents »). Tests : unitaires, PHP (5 cas, 3 mutations rejetées), navigateur (2 tests, mutation rejetée) ; suites complètes vertes. **Ne change pas les ateliers déjà enregistrés** : un rattrapage de l'existant reste une décision séparée de l'utilisateur (opération unique, annulable, nombre annoncé avant). Effets à connaître : les inscrits montent, le taux de présence plafonne à 100 % pour ces ateliers, l'anomalie « présents > inscrits » ne naît plus d'une saisie ; l'inscrit d'origine n'est pas conservé.
-
-**04/12/2026, 21:00 — suivi des collègues : piste « coller la liste des présents » en essai dans le bac à sable de NextStep (prototype, rien en production).** Choix de l'utilisateur (piste 1) ; les trois décisions de la note du 04/12 sont acceptées par lui (serveur, chacun ses fiches et l'Admin tout, durée à valider avec le DPD et les Archives), **mais le stockage serveur n'est pas écrit** : ce prototype garde les fiches dans le navigateur. Code : NextStep branche `sandbox` (`80cd8e8`, partie de `main`), onglet « 👥 Collègues » du volet d'un atelier ; logique de collage et de rapprochement dans `utils.js` (`analyserListeCollegues`, `rapprocherCollegues`, `outilsPourTheme`), 7 tests unitaires et 3 tests navigateur, 4 mutations rejetées. Règles retenues : un seul choix d'outils, de nature et de temps pour le groupe ; « Résolu » à « Sans objet » (hors taux de résolution) ; temps individuel à 0 ; fiche déjà connue retrouvée avec sa suite ouverte, sans doublon ; homonyme signalé. Déployé via « Déploiement du bac à sable » de NEWGEN lancé à la main sur la branche `sandbox` (run `19:56 UTC`, ✅), qui a republié aussi le NEWGEN `sandbox` de Codex dans son dernier état (`4a770fb`) sans le modifier. **Non vérifié** : que l'écran servi est bien celui-ci (accès au bac à sable impossible depuis la session de Claude) ; à constater par l'utilisateur. Codex travaille en parallèle sur le même sujet dans NEWGEN `sandbox` : pas de fusion avant comparaison des deux écrans.
-
-**04/12/2026, 22:30 — suivi des collègues : prototype NextStep validé à l'écran par l'utilisateur (bac à sable, rien en production).** NextStep branche `sandbox` (`7cc8677`) : onglet « Collègues » du volet d'un atelier (coller la liste ou importer un CSV, rapprochement avec les fiches connues, modification en touchant le nom), page « 👥 Collègues » (vue d'ensemble, recherche, modifier, supprimer, export CSV) et onglet « 👥 Collègues » du Dashboard (statistiques, règles validées par l'utilisateur le 04/12 : collègues = fiches, taux de résolution hors « sans objet », temps individuel seulement). Fiches et statistiques **dans le navigateur**, aucun envoi au serveur. **Validé par l'utilisateur** : saisie, import, modification, statistiques (« ça fonctionne »). **Reste** : réponse de Codex à AG-071 et AG-074 ; comparer avec son prototype dans NEWGEN `sandbox` (pas de fusion avant) ; décision du stockage serveur avec le DPD (note du 04/12, trois décisions acceptées par l'utilisateur) ; durée de conservation à fixer avec le DPD et les Archives ; aucun chiffre dans le bilan mensuel avant stockage serveur et audit (règle 33). URL : bac à sable NextStep `https://ateliers-numeriques.alwaysdata.net/sandbox/nextstep/index.html` (Admin : `…/sandbox/nextstep/admin.html`).
+Preuves : Le delta depuis 42b52f4 touche le contrôle d’intégrité SSH. Dans le harnais fictif, les deux tests ciblés passent. Le fichier vide est lu sans erreur d’empreinte et le fichier non vide malformé reste signalé. Un fichier fictif daté du 18/12 à 15 h conserve l’alerte de modification au seuil du 18/12, puis l’alerte disparaît au seuil du 19/12. CI du SHA demandé verte pour [CodeQL](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/50327356166) et [Parité](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/50478103929). La [CI Pages incluant les tests d’intégrité](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/50325971252) est verte sur dbaf456, dont le seul écart vers le SHA testé est CHANTIERS.md. Les deux pages Index publiques répondent en HTTP 200.
+Limites : Le rejeu couvre le contrôle d’intégrité, sur fichiers fictifs. L’[intégrité du 20/12 à 09 h 02](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/50599553847) échoue après connexion SSH et la [fraîcheur du 19/12 à 20 h 52](https://github.com/maswaddpt47-cmyk/ATELIERS_NEWGEN/actions/runs/50532292675) échoue à la lecture et à l’évaluation de l’état des copies (heure de Paris). La copie hors site a échoué cinq fois après le succès du 18/12 à 09 h 17, la dernière fois à la récupération et au chiffrement. Ces métadonnées laissent la cause précise, le dernier point hors site utilisable, les accès de secours et la reprise sous un jour à confirmer. Prochaine étape sur un poste habilité : vérifier les accès et relever l’horodatage du point utilisable. Pour l’exercice de bascule, pointer les deux utils.js vers la même URL API de secours et autoriser l’origine Pages commune dans api/index.php sur l’API de secours.

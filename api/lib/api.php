@@ -42,6 +42,13 @@ const API_JOURNAL_MOIS = 12;
 const API_ACTIONS_CONSEILLER = ['getAll', 'getConfig', 'getVisibility', 'saveEntry', 'saveMany', 'delete', 'verifierIds', 'selfSetPassword', 'logAccesIndex', 'usageOnglets', 'creerTicket', 'modifierTicket', 'getTickets', 'jetonAvis', 'saisirAvisPapier', 'bilanAvis', 'avisParAtelier', 'lienAtelier', 'marquerLu', 'getCollegues', 'ecrireCollegues', 'restaurerCollegue', 'commenterTicket'];
 // Jeton admin ou superviseur (ADMIN_ONLY_ACTIONS de shared.js).
 const API_ACTIONS_ADMIN = ['getCorbeille', 'restaurerCorbeille', 'purgerCorbeille', 'etatSauvegardes', 'copieMaintenant', 'saveLists', 'saveConfig', 'setConfig', 'saveVisibility', 'saveColors', 'saveEmails', 'saveCompte', 'resetPassword', 'envoyerLienReinit', 'setPassword', 'getLogs', 'getUsageOnglets', 'repondreTicket', 'supprimerTicket', 'avisAtelier', 'supprimerAvis', 'tsListe', 'tsStats', 'tsCreerCompte', 'tsReinitMdp', 'tsActiver', 'tsSupprimer', 'getAnomaliesValidees', 'validerAnomalie', 'annulerAnomalie'];
+// Réservées à l'admin, pas aux superviseurs (demande de l'utilisateur, 08/12/2026) : listes, comptes, adresses ; sauvegardes ;
+// journal des connexions ; purge définitive de la Corbeille (le superviseur garde la restauration).
+const API_ACTIONS_ADMIN_SEUL = ['saveLists', 'saveCompte', 'saveEmails', 'etatSauvegardes', 'copieMaintenant', 'getLogs', 'tsStats', 'purgerCorbeille'];
+// setConfig / saveConfig écrivent n'importe quelle clé : un non-admin (superviseur) n'écrit que celles de cette liste FERMÉE, comparées
+// telles quelles (===, sans trim ni casse). Une liste de refus ne tenait pas : la base compare les clés sans casse, sans accents et sans
+// espace final (utf8mb4_unicode_ci), donc « LISTS » ou « lists  » écrasaient la ligne « lists » (retest Codex du 09/12/2026, 2e défaut).
+const API_CLES_CONFIG_NON_ADMIN = ['stock_ordinateurs', 'maintenance', 'maintenance_msg', 'tickets_mail_demandeur'];
 // Seules actions d'un jeton 'ts' (page des travailleurs sociaux, AG-042).
 const API_ACTIONS_TS = ['tsAteliers', 'tsChangerMdp'];
 
@@ -149,6 +156,18 @@ function api_traiter(PDO $db, string $action, array $get, array $post): array
     $corbeilleOuverte = in_array($action, ['getCorbeille', 'restaurerCorbeille'], true) && api_corbeille_ouverte($db);
     if (in_array($action, API_ACTIONS_ADMIN, true) && !$corbeilleOuverte && !api_acces_admin($db, $session)) {
         return ['ok' => false, 'error' => 'Non autorisé : réservé aux administrateurs'];
+    }
+
+    // Listes déroulantes, comptes et adresses : réservés à l'Admin, pas aux superviseurs (demande de l'utilisateur, 08/12/2026) ;
+    // la barrière est ici, l'onglet « Listes » caché dans Admin n'en est que le reflet.
+    if (in_array($action, API_ACTIONS_ADMIN_SEUL, true) && ($session['role'] ?? '') !== 'admin') {
+        return ['ok' => false, 'error' => 'Non autorisé : réservé à l\'administrateur'];
+    }
+
+    if (in_array($action, ['saveConfig', 'setConfig'], true) && ($session['role'] ?? '') !== 'admin') {
+        if (!is_string($p['key'] ?? null) || !in_array($p['key'], API_CLES_CONFIG_NON_ADMIN, true)) {
+            return ['ok' => false, 'error' => 'Non autorisé : réservé à l\'administrateur'];
+        }
     }
 
     $r = api_action_protegee($db, $action, $p, $session);
@@ -302,7 +321,10 @@ function action_check_password(PDO $db, array $p): array
        ->execute([hash('sha256', $jeton), $nom, $compte['role'], date('Y-m-d H:i:s', time() + API_JETON_DUREE_S)]);
     // Journalisé ici (le GAS attendait un logLogin du client, falsifiable).
     api_journal($db, 'login', $nom, '', $compte['role'], 1, 0, (string) ($p['userAgent'] ?? ''), (string) ($p['source'] ?? ''));
-    $r = ['ok' => true, 'role' => $compte['role'], 'token' => $jeton];
+    // Page de connexion unique (AG-079) : le serveur décide de la destination d'après le rôle ET l'interrupteur « accès Admin »
+    // (même règle que api_acces_admin). Un admin dont l'interrupteur est coupé reste sur Index.
+    $dest = in_array($compte['role'], API_ROLES_ADMIN, true) && (int) $compte['actif'] === 1 ? 'admin' : 'index';
+    $r = ['ok' => true, 'role' => $compte['role'], 'token' => $jeton, 'destination' => $dest];
     if ((int) $compte['doit_changer'] === 1) $r['doit_changer'] = true;   // l'écran de connexion (Index et Admin) impose alors le changement
     return $r;
 }
@@ -460,13 +482,13 @@ function action_get_comptes(PDO $db, ?array $session, bool $pageAdmin = false): 
         ], $l)];
     }
     // Public : les noms nécessaires à la liste de connexion, rien d'autre.
-    // Index : tous les comptes sauf les superviseurs (l'interrupteur ne ferme que l'Admin).
+    // Index : tous les comptes, superviseurs compris depuis la page de connexion unique (AG-079, 08/12/2026).
     // Admin : les seuls comptes à l'interrupteur activé (demande de
     // l'utilisateur, 24/09/2026) — ce qui rend publique la liste des noms
     // ayant accès à l'Admin, sans leur rôle.
-    // Index : sans les superviseurs (demande de l'utilisateur, 26/09/2026) —
-    // ils pilotent depuis l'Admin, où ils ont toutes les fonctions et plus.
-    $noms = $db->query('SELECT conseiller FROM comptes' . ($pageAdmin ? ' WHERE actif = 1' : " WHERE role <> 'superviseur'") . ' ORDER BY conseiller')->fetchAll(PDO::FETCH_COLUMN);
+    // Index : les superviseurs figuraient à part jusqu'au 08/12/2026 (demande du 26/09/2026) ; la page de connexion unique
+    // les liste comme les autres, le serveur les envoie vers Admin (demande de l'utilisateur, 08/12/2026).
+    $noms = $db->query('SELECT conseiller FROM comptes' . ($pageAdmin ? ' WHERE actif = 1' : '') . ' ORDER BY conseiller')->fetchAll(PDO::FETCH_COLUMN);
     $cfg = api_config_base($db);
     return [
         'ok' => true,
@@ -515,6 +537,8 @@ function action_get_all(PDO $db, array $p, array $session): array
         // ferme plus que l'Admin (24/09/2026) : personne n'est masqué du
         // sélecteur d'Index. Gardée pour ne pas changer la forme de réponse.
         'conseillers_inactifs' => [],
+        // Superviseurs : écartés des vues d'activité des conums (Roadmap, Dashboard, Planning), 08/12/2026. Noms seulement.
+        'superviseurs' => $db->query("SELECT conseiller FROM comptes WHERE role = 'superviseur' ORDER BY conseiller")->fetchAll(PDO::FETCH_COLUMN),
         'rappelsFiches' => api_rappels_fiches($cfg),
         // Vacances scolaires de Bordeaux (AG-057) : jamais bloquant pour getAll.
         'vacances' => (function () use ($db) { try { return vacances_scolaires($db); } catch (Throwable) { return ['periodes' => [], 'du' => '', 'au' => '', 'maj' => '']; } })(),
