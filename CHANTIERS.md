@@ -4,6 +4,8 @@
 `admin_app.js?v=127`, pages ✅) et NextStep (`main` `c73bc87`, `shared.js?v=374`, `app.js?v=74`, `admin_app.js?v=128`, pages ✅). Accord de l'utilisateur
 (« oui, produis ») après contrôle du thème clair et de l'écran PC 1280x720 (onglets Carte, Logs, Listes, Connexions, Tickets, données fictives).
 
+**Pensée du jour — en production le 28/12/2026** (NEWGEN `400f3e0`, NextStep `f1d76c1`, pages ✅) : bandeau défilant de gauche à droite (pause au survol, fixe si « réduire les animations »), sur l'arrivée d'Index (Historique et accueil) et d'Admin (Historique) ; 365 phrases dans `pensees.js` (async, ~9 Ko compressé ; bumper `?v=` à toute retouche), une par jour de Paris. **Reste** : relecture des phrases par l'utilisateur ; contrôle sur téléphone ; Nouveauté (id 44) seulement avec son accord.
+
 **Passation — style néon**
 - **Bingo confirmé par l'utilisateur le 26/12/2026** avec ses données (capture du téléphone, déclaré). **Interface (UI) en suspens** (décision du 26/12/2026) : aucun nouveau changement visuel sans demande ; seule l'impression depuis le mode sombre reste non confirmée.
 - **Validé par l'utilisateur le 26/12/2026** : nouveau look sur son téléphone (« Tout est bon », déclaré). Parité remise au vert (`437fb2c`). Ce constat remplace le « fluidité sur téléphone » non vérifiée ci-dessous ; Bingo réel et impression en mode sombre restent non confirmés.
