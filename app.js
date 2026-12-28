@@ -242,7 +242,8 @@ function VueLoginIndex({conseillers,onSuccess}){
             err&&CE('p',{style:{color:'#c53030',fontSize:13,marginBottom:8}},err),
             CE('button',{type:'submit',className:'accueil-btn',disabled:loading||!conseiller||!pwd.trim()},loading?'Vérification…':'🔓 Connexion')),
             CE(LienMotDePasseOublie,{conseiller}),
-            CE(MentionVersion)
+            CE(MentionVersion),
+            CE('div',{style:{marginTop:14}},CE(PenseeDuJour))
           )
     )
   );
@@ -641,7 +642,6 @@ function App(){
               // Le seul retour visuel était un « Chargement… » de 11 px dans la
               // barre du haut : la landing semblait figée pendant les ~20 s du
               // getAll. AttenteGAS dit où on en est, avec un compteur.
-              CE(PenseeDuJour),
               loading&&CE(AttenteGAS,null),
               !loading&&entries.length>0&&CE('div',{className:'accueil-stats'},
                 conseillersActivite.map(c=>{
@@ -750,7 +750,6 @@ function App(){
       ),
       visibility.saisie&&CE(SaisiePersistante,{key:'saisie-session',active:!loading&&!error&&view==='saisie'},CE(VueSaisie,{controleSaisie,conseillerDefaut:(()=>{try{return sessionStorage.getItem('gs_conseiller')||'';}catch(_){return '';}})(),entries,onSaved:handleSaved,onNewEntry:e=>{if(anneeIncluse(annee,e.date))setEntries(prev=>[e,...prev]);setNewEntries(n=>[e,...n]);setSeenIds(s=>{const ns=new Set(s);ns.add(e._id);return ns;});},lists,editingId,onClearEdit:()=>setEditingId(null),prefillData,onClearPrefill:()=>setPrefillData(null),accentColor:conseillerColor(filtreConseiller||'')})),
       !loading&&!error&&CE('div',{className:'view-anim',key:view+'_'+(filtreConseiller||'all')},
-        view==='historique'&&CE(PenseeDuJour),
         view==='historique'&&visibility.historique&&CE(VueHistorique,{ouvertureRappel,onRappelOuvert:setOuvertureRappel,onOuvrirGestionOrdi:visibility.gestion_ordi?(d=>{setDateGestionOrdi(d||null);setView('gestion_ordi');}):null,entries,onEdit:handleEdit,onDelete:handleDelete,onRefresh:()=>loadData(),onEntryUpdated:appliquerEntree,onDuplicate:handleDuplicate,initConseiller:filtreConseiller,onResetConseiller:()=>{},canDelete:true,onChangeConseiller:c=>setFiltreConseiller(c==='Tous'?null:c)}),
         view==='agenda'&&visibility.agenda&&CE(VueAgendaSemaine,{onNouveau:visibility.saisie?handleNouveauLe:undefined,entries,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true,initConseiller:filtreConseiller,accentColor}),
         view==='planning'&&visibility.planning&&CE(VuePlanning,{annees:annee,onCycle:visibility.saisie?handleCycleCreneaux:undefined,onNouveau:visibility.saisie?handleNouveauLe:undefined,conseillerFixe:(()=>{try{return sessionStorage.getItem('gs_conseiller')||'';}catch(_){return '';}})(),entries:entriesActivite,onEdit:handleEdit,onDelete:handleDelete,onDuplicate:handleDuplicate,canDelete:true,accentColor,conseillers:conseillerActifs}),
