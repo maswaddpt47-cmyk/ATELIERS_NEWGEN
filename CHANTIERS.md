@@ -4,7 +4,7 @@
 `admin_app.js?v=127`, pages ✅) et NextStep (`main` `c73bc87`, `shared.js?v=374`, `app.js?v=74`, `admin_app.js?v=128`, pages ✅). Accord de l'utilisateur
 (« oui, produis ») après contrôle du thème clair et de l'écran PC 1280x720 (onglets Carte, Logs, Listes, Connexions, Tickets, données fictives).
 
-**Pensée du jour — en production le 28/12/2026** : bandeau **sur les seules pages de connexion** d'Index et d'Admin des deux sites (décision de l'utilisateur), texte 19 px, défile **de droite à gauche** dès l'ouverture, à vitesse constante (pause au survol, fixe si « réduire les animations ») ; 365 Chuck Norris dans `pensees.js` (async, ~9 Ko compressé ; bumper `?v=` à toute retouche), une par jour de Paris. **Reste** : relecture des phrases et contrôle par l'utilisateur ; Nouveauté (id 44) seulement avec son accord.
+**Pensée du jour — en production le 28/12/2026** : bandeau **sur les seules pages de connexion** d'Index et d'Admin des deux sites (décision de l'utilisateur), texte 19 px, défile **de droite à gauche** dès l'ouverture, à vitesse constante (pause au survol, fixe si « réduire les animations ») ; 365 Chuck Norris dans `pensees.js` (async, ~9 Ko compressé ; bumper `?v=` à toute retouche), une par jour de Paris. **Bandeau validé par l'utilisateur le 28/12/2026** (« c'est bon »). **Reste** : relecture des 365 phrases (non confirmée) ; Nouveauté (id 44) seulement avec son accord.
 
 **Passation — style néon**
 - **Bingo confirmé par l'utilisateur le 26/12/2026** avec ses données (capture du téléphone, déclaré). **Interface (UI) en suspens** (décision du 26/12/2026) : aucun nouveau changement visuel sans demande ; seule l'impression depuis le mode sombre reste non confirmée.
