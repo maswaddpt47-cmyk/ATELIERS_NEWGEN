@@ -57,8 +57,8 @@
       "NEWGEN shared.js:7",
       "NextStep shared.js:7"
     ],
-    "newgen": "57c6594174/57c6594174",
-    "nextstep": "950366e6e9/950366e6e9",
-    "note": "Styles propres à chaque design (v2 NEWGEN, menu latéral NextStep) — navigation « touche pas », 26/09/2026. Revérifié le 24/10/2026 : mêmes reflets Liquid Glass dans les deux interfaces ; seule NextStep adapte le décalage du bandeau sandbox à son scroller mobile interne, sans changer la navigation de production. Revérifié le 25/10/2026 : mêmes lignes de cycle réorganisées à 390 px, sans modifier les navigations propres aux deux applications. Revérifié le 20/11/2026 : ajouts identiques des deux côtés (onglets du volet, barre du bas sous le volet ouvert, hauteur en dvh). Revérifié le 26/12/2026 après le style néon : classe neon-vue et même bloc CSS dans les deux, seul le sélecteur de la zone principale diffère. Revérifié le 28/12/2026 (pensée du jour) : même ajout dans les deux applications. Revérifié le 28/12/2026 (bandeau sur la page de connexion) : même changement dans les deux."
+    "newgen": "7987ccd4d8/7987ccd4d8",
+    "nextstep": "1e2388a4ec/1e2388a4ec",
+    "note": "Styles propres à chaque design (v2 NEWGEN, menu latéral NextStep) — navigation « touche pas », 26/09/2026. Revérifié le 24/10/2026 : mêmes reflets Liquid Glass dans les deux interfaces ; seule NextStep adapte le décalage du bandeau sandbox à son scroller mobile interne, sans changer la navigation de production. Revérifié le 25/10/2026 : mêmes lignes de cycle réorganisées à 390 px, sans modifier les navigations propres aux deux applications. Revérifié le 20/11/2026 : ajouts identiques des deux côtés (onglets du volet, barre du bas sous le volet ouvert, hauteur en dvh). Revérifié le 26/12/2026 après le style néon : classe neon-vue et même bloc CSS dans les deux, seul le sélecteur de la zone principale diffère. Revérifié le 28/12/2026 (pensée du jour) : même ajout dans les deux applications. Revérifié le 28/12/2026 (bandeau sur la page de connexion) : même changement dans les deux. Revérifié le 28/12/2026 (délai du bandeau) : même changement dans les deux."
   }
 }
