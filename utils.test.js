@@ -1,6 +1,12 @@
 // Tests unitaires — runner : node --test utils.test.js
 const {describe,it} = require('node:test');
 const assert = require('node:assert/strict');
+
+it('pensées du jour : 365 phrases, aucune en double', () => {
+  const { PENSEES } = require('./pensees.js');
+  assert.equal(PENSEES.length, 365);
+  assert.equal(new Set(PENSEES).size, 365);
+});
 const {
   normCommune, normalizeCommune,
   stripAccents, htmlEsc,
