@@ -86,6 +86,8 @@ si la parité n'est pas à jour ou si NextStep a des commits non poussés. **Ne 
 
 ## Reste ouvert
 
+- **Import des archives 2022-2025 (AG-080, 31/12/2026)** : codé sur `sandbox` seulement (`c80b17f` : Admin › Sauvegardes, `api/lib/archives.php`, années dès 2022), **pas en production**. Attend l'essai de l'utilisateur au bac à sable (classeur fictif) et Codex. Tout push de code sur `main` écrase le bac à sable. Déploiement sandbox en échec sur les pages NextStep (branche `sandbox` de NextStep ancienne, sans `pensees.js`). Avant la production : vérifier que 2022-2025 sont vides en base.
+
 - **Incident de l'hébergeur Alwaysdata du 15/12/2026 (mail du 18/12/2026)** : secrets renouvelés le 18/12/2026, suivi détaillé tenu hors de ce dépôt public.
   - Fait le 18/12 : clé SSH de déploiement, clé d'import, mots de passe MySQL (production, bac à sable, avec le nom d'utilisateur de production) et secrets du bac à sable ; `deploy-api.yml` et `deploy-sandbox.yml` verts. Piège : un secret GitHub contenait une valeur collée au mauvais champ ; contrôle sans afficher le secret : lire `~/config-api.php` côté serveur et tester la connexion (longueur du mot de passe, OK/échec ; `mysql -h mysql-ateliers-numeriques.alwaysdata.net -u <utilisateur> -p -e "select 1"`).
   - Accès : sessions ouvertes purgées (3), mode maintenance levé par l'utilisateur, changement de mot de passe imposé aux 6 comptes de l'application (`doit_changer = 1` ; comptes stagiaires `comptes_ts` non concernés). Décisions de l'utilisateur : pas de notification au DPD ; pas d'audit Codex pour le script d'intégrité (18/12). Registre de sécurité V0.12 dans `ateliers-backups` (`07f71e6`) ; **entrée « mots de passe imposés » à reporter dans `ateliers-backups`** (hors de ce dépôt), non vérifiée.
