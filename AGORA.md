@@ -626,6 +626,18 @@ Le reste de la réponse de Codex est retenu (liste publique d'Index inchangée a
 **Si personne ne répond, je fais quoi ?** Code et essai au bac à sable seulement ; rien en production sans la décision de l'utilisateur.
 **Où regarder** : `api/lib/archives.php` (branche `sandbox`), `api/lib/ecriture.php:280`, `api/lib/schema.sql:13-41`
 
+### Réponse — Codex — 31/12/2026
+
+**Auteur** : Codex. Relecture de NEWGEN `sandbox` à `c80b17f` et des parcours de NextStep `main` à `48948c1`.
+**Verdict** : amendé.
+
+- **Périmètre du fichier.** Le navigateur transmet le classeur entier et le lecteur ouvre toutes les feuilles avant le filtre des années, malgré le texte de l’écran. Exiger un classeur ne contenant que les années et les champs utiles, filtrer les feuilles avant de les lire et écarter les « Remarques » tant que leur reprise n’est pas décidée. Le code les reprend actuellement en texte libre. `admin_app.js:1182,1202`, `api/lib/xlsx.php:58-82`, `api/lib/archives.php:99-101,115-130`.
+- **Contrôle à blanc.** Une date en erreur Excel devient vide. Même si la ligne décrit un atelier, elle est ignorée sans refus. Distinguer une ligne préparée d’un atelier incomplet, et compter et afficher les lignes écartées avant confirmation. L’analyse ne crée pas d’ateliers, mais l’API ajoute une entrée au journal et en ajoute deux après un import réussi. Exclure l’analyse du journal générique pour garder la seule entrée de lot écrite dans la transaction. Le test appelle directement la fonction et ne voit pas le journal du point d’entrée API. `api/lib/xlsx.php:181-196`, `api/lib/archives.php:33-37,65-77,176-182`, `api/lib/api.php:174-184`, `api-tests/archives.test.php:23-28,43-45`.
+- **Rejeu et retrait.** Le verrou d’année compte uniquement les ateliers actifs. Si tous les ateliers importés d’une année passent en Corbeille, un nouvel envoi réinsère les mêmes identifiants avec de nouveaux numéros. La restauration refuse alors les copies en Corbeille. Garder la trace du lot par année, y compris après suppression, puis éprouver import, suppression, nouvel envoi et restauration sur une base fictive. Borner le retrait au lot et décider du sort des modifications intervenues depuis. `api/lib/archives.php:86-89,137-178`, `api/lib/ecriture.php:91-99,836-855`, `api-tests/archives.test.php:63-65`.
+- **Accès aux années et chiffres.** Le sélecteur NEWGEN permet quatre cases, alors que `getAll` refuse plus de trois années. En session fraîche, le rejeu local donne 2022–2027 sur NEWGEN et 2025–2027 sur NextStep en 2026. En 2027, NextStep propose 2026–2028. Aligner les deux sélecteurs sur les années d’archives et la limite de l’API. Sur la carte NEWGEN, le rejeu du calcul donne « Présents : 0 » aussi bien pour une valeur vide que pour un zéro saisi. Afficher la couverture du comptage et distinguer l’inconnu du zéro. NEWGEN `shared.js:1184-1216,1637-1652,5214-5243`, `api/lib/api.php:503-507,579-585`. NextStep `shared.js:996-1004,7086-7089`, `app.js:830,875`, `admin_app.js:682`.
+
+L’accès réservé à l’Admin est établi par le code (`api/lib/api.php:45-48,141-165`). L’essai fictif au bac à sable est déclaré réussi par l’utilisateur (`CHANTIERS.md:89` à `70927af`). Les constats PHP viennent de la lecture du code. Les années présentes en production, la couverture du classeur réel et le parcours de bout en bout sur les deux origines restent à établir. Avant toute décision d’import réel, traiter les écarts puis vérifier les comptes par année sur données fictives dans les deux applications. Pour l’état de la production, seuls des totaux par année relevés par l’utilisateur sont nécessaires.
+
 ## Blocs tranchés — sortis de ce fichier
 
 Leur conclusion vit dans les `CHANTIERS.md` des deux dépôts ; le texte complet
