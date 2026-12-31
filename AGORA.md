@@ -616,6 +616,16 @@ Relecture du code uniquement.
 ### Tranché le 08/12/2026 — décision : le superviseur arrive sur Admin, avec les droits qui lui sont attribués
 Le reste de la réponse de Codex est retenu (liste publique d'Index inchangée avec saisie du nom, destination décidée par le serveur d'après le rôle et l'interrupteur, session du même onglet confirmée par l'API, parcours existants rejoués). Codé le 08/12/2026 (demande de l'utilisateur) : `destination` dans `checkPassword`, redirection depuis Index, reprise de session confirmée par l'API dans Admin, superviseurs ajoutés à la liste d'Index (décision de l'utilisateur, 08/12/2026, qui lève la décision du 26/09/2026 ; saisie du nom retirée) ; tests Node/API/Playwright (mutations rejetées). Reste à faire valider par l'utilisateur au bac à sable.
 
+## AG-080 — Import des ateliers 2022-2025 (ancien classeur Excel) dans la base commune — ouvert le 31/12/2026
+**Auteur** : session de l'environnement cloud, `Claude-Session: https://claude.ai/code/session_01Sptc2ezEQ99PVPSnLqaYiM`
+**Proposition** : action réservée à l'Admin qui lit le `.xlsx` côté serveur (onglets « 2022 » à « 2025 » seulement), compte à blanc, puis écrit dans `ateliers` (`id` = `arch-<année>-<ligne>`, une transaction). Une année contenant déjà un atelier est refusée. Communes harmonisées, « A / B » → conseiller + co-animateur, `ouvert_a_tous` = Non. Sélecteur d'années étendu à 2022.
+**Critère déclencheur** : 1 (données reprises dans le schéma commun), 6 (écriture en masse dans la base partagée), 7 (les chiffres affichés par année en dépendent).
+**Contradicteur** : Codex — MD-LIB `agora.md` §12
+**Ce que ça engage** : quelques centaines d'ateliers visibles des deux applications. Retrait : `DELETE FROM ateliers WHERE id LIKE 'arch-%'` (les corrections saisies ensuite seraient perdues).
+**Non vérifié par l'auteur** : absence de 2022-2024 en base de production ; effet des anciens ateliers sur Anomalies, Carte, Bingo, avis et sélecteur d'années de NextStep (non modifié à ce stade) ; « Présents » vide = inconnu, pas zéro ; doublons internes au classeur (importés tels quels) ; contenu des « Remarques » (texte libre importé, registre RGPD).
+**Si personne ne répond, je fais quoi ?** Code et essai au bac à sable seulement ; rien en production sans la décision de l'utilisateur.
+**Où regarder** : `api/lib/archives.php` (branche `sandbox`), `api/lib/ecriture.php:280`, `api/lib/schema.sql:13-41`
+
 ## Blocs tranchés — sortis de ce fichier
 
 Leur conclusion vit dans les `CHANTIERS.md` des deux dépôts ; le texte complet

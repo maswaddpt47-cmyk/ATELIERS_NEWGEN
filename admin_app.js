@@ -186,7 +186,8 @@ function AdminLogin({onLogin,savedName,onResetProfil,conseillers:conseillersProp
             hint&&!err&&CE('p',{style:{color:'#718096',fontSize:12,marginBottom:8,display:'flex',alignItems:'center',gap:6}},CE('span',{className:'spinner',style:{width:12,height:12,borderWidth:2}}),hint),
             CE('button',{type:'submit',disabled:loading||!conseiller||!pwd.trim(),style:{width:'100%',padding:'11px',background:'#1e3a8a',color:'#fff',border:'none',borderRadius:8,fontSize:14,fontWeight:700,cursor:'pointer'}},loading?'Vérification…':'Connexion')),
             CE(LienMotDePasseOublie,{conseiller}),
-            CE(MentionVersion)
+            CE(MentionVersion),
+            CE('div',{style:{marginTop:14}},CE(PenseeDuJour))
           )
     )
   );
@@ -574,10 +575,11 @@ const LOGS_KEY = lsKey('adm_logs');
     )
   );
 
+  const allerVue=v=>{setView(v);if(v==='saisie')controleSaisie.current?.proposerNouveau?.();};
   const navBtn=(v,ico,lbl,extraClass)=>CE('button',{
     key:v,
     className:'bnav-btn'+(view===v?' active':'')+(extraClass?' '+extraClass:''),
-    onClick:()=>setView(v),
+    onClick:()=>allerVue(v),
     'aria-label':lbl
   },
     CE('span',{className:'bnav-ico'},ico),

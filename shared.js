@@ -25,6 +25,12 @@ nav button.notif:hover{background:#b91c1c}
 .analyse-vue .kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 .analyse-vue .card,.analyse-vue .kpi{min-width:0}
 /* Essai « glass + halo » (bac à sable) : tous les onglets, jamais à l'impression. */
+@media print{.pensee-jour{display:none!important}}
+.pensee-piste{flex:1;min-width:0;overflow:hidden}
+.pensee-texte{display:inline-block;padding-left:100%;white-space:nowrap;animation:pensee-defile 12s linear infinite}
+.pensee-jour:hover .pensee-texte,.pensee-jour:active .pensee-texte{animation-play-state:paused}
+@keyframes pensee-defile{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+@media (prefers-reduced-motion:reduce){.pensee-texte{animation:none;padding-left:0;white-space:normal}}
 @media screen{
 .neon-vue{--g-fond:linear-gradient(160deg,#e9effb,#f4f1fd 55%,#e8f7f8);--g-carte:rgba(255,255,255,.66);--g-bord:rgba(255,255,255,.9);--g-halo:rgba(59,130,246,.28);}
 html .app-main-v2.neon-vue{background:var(--g-fond)}
@@ -2367,7 +2373,11 @@ function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefi
     if(!confirmerSortie('Remplacer la saisie en cours ? Les informations non enregistrées seront effacées.'))return false;
     nettoyerSaisie();return true;
   }
-  if(controleSaisie)controleSaisie.current={modifiee,demanderRemplacement,confirmerSortie};
+  // « Nouveau » alors qu'une fiche est en modification (31/12/2026) : sans
+  // question, on croyait saisir un nouvel atelier et on écrasait la fiche.
+  const[demandeNouveau,setDemandeNouveau]=React.useState(false);
+  function proposerNouveau(){ if(editId&&!saving) setDemandeNouveau(true); }
+  if(controleSaisie)controleSaisie.current={modifiee,demanderRemplacement,confirmerSortie,proposerNouveau};
   React.useEffect(()=>()=>{if(controleSaisie)controleSaisie.current=null;},[controleSaisie]);
   // Sortir vers un autre onglet de l'application conserve le composant ; fermer
   // ou recharger la page détruit cette mémoire, d'où la confirmation du navigateur.
@@ -2744,6 +2754,16 @@ function VueSaisie({entries,onSaved,onNewEntry,lists,editingId,onClearEdit,prefi
     // bascule juste dessous dit déjà le mode (lot 1 UX, 01/10/2026).
     accentColor&&(editId||isDup)&&CE('div',{style:{display:'inline-flex',alignItems:'center',gap:8,padding:'6px 14px',borderRadius:20,fontSize:12,fontWeight:700,color:'#fff',background:ac,marginBottom:14}},
       editId?'✏️ Modifier':'📋 Duplication'
+    ),
+    demandeNouveau&&editId&&CE('div',{className:'confirm-overlay',onClick:()=>setDemandeNouveau(false)},
+      CE('div',{className:'confirm-card',role:'dialog','aria-modal':'true','aria-labelledby':'titre-fiche-en-cours',onClick:e=>e.stopPropagation()},
+        CE('h3',{id:'titre-fiche-en-cours'},'✏️ Fiche en cours de modification'),
+        CE('p',null,modifiee?'Continuer, ou abandonner ? Les changements non enregistrés seront perdus.':'Continuer, ou abandonner pour saisir un nouvel atelier ?'),
+        CE('div',{className:'confirm-actions'},
+          CE('button',{type:'button',className:'btn btn-secondary',onClick:()=>{setDemandeNouveau(false);nettoyerSaisie();}},'Abandonner'),
+          CE('button',{type:'button',className:'btn btn-primary',autoFocus:true,onClick:()=>setDemandeNouveau(false)},'Continuer')
+        )
+      )
     ),
 
     // Toggle One Shot / Cycle
@@ -5901,6 +5921,28 @@ function VueBingo({entries}){
 // ═══════════════════════════════════════════════════════════
 // VUE ACCUEIL — frontend uniquement
 // ═══════════════════════════════════════════════════════════
+// ── Pensée du jour (pensees.js) — même phrase pour tous, change à minuit (Paris) ──
+function PenseeDuJour(){
+  const[,relire]=React.useState(0);
+  React.useEffect(()=>{
+    const s=document.querySelector('script[data-pensees]');
+    if(window.PENSEES||!s) return;
+    const f=()=>relire(n=>n+1);
+    s.addEventListener('load',f);
+    return()=>s.removeEventListener('load',f);
+  },[]);
+  const L=window.PENSEES;
+  if(!L||!L.length) return null;
+  const[a,m,j]=jourParis().split('-').map(Number);
+  const phrase=L[(Date.UTC(a,m-1,j)/864e5)%L.length];
+  // Vitesse constante (~90 px/s) : la durée suit la longueur de la phrase.
+  const duree=Math.round((phrase.length*10+300)/90)+'s';
+  return React.createElement('div',{className:'pensee-jour',style:{display:'flex',gap:10,alignItems:'center',background:'var(--surface)',color:'var(--text)',border:'1px solid var(--border)',borderLeft:'4px solid #f59e0b',borderRadius:12,padding:'14px 16px',margin:'0 0 12px',fontSize:19,fontWeight:600,lineHeight:1.45,textAlign:'left'}},
+    React.createElement('span',{style:{fontSize:28},'aria-hidden':true},'🥋'),
+    React.createElement('div',{className:'pensee-piste'},
+      React.createElement('div',{className:'pensee-texte',style:{animationDuration:duree}},phrase)));
+}
+
 function VueAccueil({conseillers,onChoix,loading}){
   const[choix,setChoix]=React.useState('');
   const hasConseillers=Array.isArray(conseillers)&&conseillers.length>0;
@@ -8031,6 +8073,7 @@ const NOUVEAUTES=[
   {id:40,date:'2026-11-13',titre:'Jours fériés et vacances scolaires signalés',texte:'À l\'enregistrement d\'un atelier, une fenêtre vous prévient si la date tombe un jour férié, ou pendant les vacances scolaires (académie de Bordeaux) quand l\'atelier se fait avec un collège. Vous pouvez enregistrer quand même.'},
   {id:41,date:'2026-11-20',titre:'Volet : onglet « Reporting » et liens Partage47',texte:'Dans l\'Historique, le volet d\'un atelier a deux onglets : « 📋 Détail » (les informations de l\'atelier) et « 📊 Reporting ».\n• Reporting : le QR code des avis stagiaires, les liens Partage47 (feuille de présence, résultats de quiz…) et la fiche bilan.\n• Tout est accessible avant de passer l\'atelier en « Réalisé » : le QR pendant l\'atelier, la fiche bilan aussitôt après.\n• Liens : dans Partage47, « Partager » puis « Copier le lien », et collez-le dans le volet. 5 liens au maximum ; chaque ajout ou retrait est enregistré aussitôt. Vous pouvez aussi renommer un lien avec le bouton ✏️.'},
   {id:42,date:'2026-11-25',titre:'Co-animation avec une structure partenaire',texte:'Quand vous animez un atelier avec un organisme qui vous a invité (par exemple France Services Santé), choisissez-le dans « Co-animateur » : il apparaît dans le groupe « Structures partenaires », sous les conseillers. Un atelier a un seul co-animateur, conseiller ou structure. La structure n\'a aucun accès à l\'outil et ne compte pas dans les statistiques : l\'atelier reste compté pour vous. Il manque une structure ? Demandez-la à l\'administrateur.'},
+  {id:43,date:'2026-12-26',titre:'Nouveau look',texte:'L\'application change de décor : fonds colorés, cartes aux contours lumineux, mise en page plus aérée, en thème clair comme en thème sombre. Rien ne change dans le fonctionnement.'},
 ];
 
 // ═══════════════════════════════════════════════════════════
