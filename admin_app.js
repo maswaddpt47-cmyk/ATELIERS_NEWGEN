@@ -575,10 +575,11 @@ const LOGS_KEY = lsKey('adm_logs');
     )
   );
 
+  const allerVue=v=>{setView(v);if(v==='saisie')controleSaisie.current?.proposerNouveau?.();};
   const navBtn=(v,ico,lbl,extraClass)=>CE('button',{
     key:v,
     className:'bnav-btn'+(view===v?' active':'')+(extraClass?' '+extraClass:''),
-    onClick:()=>setView(v),
+    onClick:()=>allerVue(v),
     'aria-label':lbl
   },
     CE('span',{className:'bnav-ico'},ico),

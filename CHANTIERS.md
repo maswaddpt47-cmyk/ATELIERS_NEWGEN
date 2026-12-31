@@ -6,6 +6,8 @@
 
 **Pensée du jour — en production le 28/12/2026** : bandeau **sur les seules pages de connexion** d'Index et d'Admin des deux sites (décision de l'utilisateur), texte 19 px, défile **de droite à gauche** dès l'ouverture, à vitesse constante (pause au survol, fixe si « réduire les animations ») ; 365 Chuck Norris dans `pensees.js` (async, ~9 Ko compressé ; bumper `?v=` à toute retouche), une par jour de Paris. **Bandeau validé par l'utilisateur le 28/12/2026** (« c'est bon »). **Reste** : relecture des 365 phrases (non confirmée) ; Nouveauté (id 44) seulement avec son accord.
 
+**« Nouveau » pendant une modification (31/12/2026)** : question « Continuer / Abandonner » (Index et Admin, deux applis), demande de l'utilisateur ; verrouillé par `e2e/saisie-session.spec.js`. Une saisie neuve reste conservée sans question. **Reste** : contrôle par l'utilisateur.
+
 **Passation — style néon**
 - **Bingo confirmé par l'utilisateur le 26/12/2026** avec ses données (capture du téléphone, déclaré). **Interface (UI) en suspens** (décision du 26/12/2026) : aucun nouveau changement visuel sans demande ; seule l'impression depuis le mode sombre reste non confirmée.
 - **Validé par l'utilisateur le 26/12/2026** : nouveau look sur son téléphone (« Tout est bon », déclaré). Parité remise au vert (`437fb2c`). Ce constat remplace le « fluidité sur téléphone » non vérifiée ci-dessous ; Bingo réel et impression en mode sombre restent non confirmés.

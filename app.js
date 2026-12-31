@@ -678,10 +678,11 @@ function App(){
   const dateLabel = new Date().toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long'});
 
   // Bouton bottom nav
+  const allerVue=v=>{setView(v);if(v==='saisie')controleSaisie.current?.proposerNouveau?.();};
   const navBtn=(v,ico,lbl,visible=true)=>visible&&CE('button',{
     key:v,
     className:'bnav-btn'+(view===v?' active':''),
-    onClick:()=>setView(v),
+    onClick:()=>allerVue(v),
     'aria-label':lbl,
     'aria-current':view===v?'page':undefined
   },
