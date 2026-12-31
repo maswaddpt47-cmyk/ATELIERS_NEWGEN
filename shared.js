@@ -921,7 +921,7 @@ const GAS_TIMEOUT_ECRITURE_MS = 12000;
 // saveMany écrit N ateliers d'affilée, chacun avec sa lecture de feuille :
 // légitimement long, et le couper trop tôt ferait repartir tout le lot.
 const GAS_TIMEOUT_ECRITURE_LOT_MS = 25000;
-const GAS_ACTIONS_LOT = new Set(['saveMany']);
+const GAS_ACTIONS_LOT = new Set(['saveMany','importArchives']);
 // Actions qui MODIFIENT l'état côté GAS. C'est la couche réseau qui décide,
 // à partir du nom de l'action, et non l'appelant via une option : une
 // écriture n'est jamais doublée (deux appels en parallèle pourraient tous
@@ -937,6 +937,8 @@ const GAS_ACTIONS_LOT = new Set(['saveMany']);
 // rien modifier, logLogin écrit une ligne sans exiger de token.
 const GAS_ACTIONS_ECRITURE = new Set([
   'saveEntry','saveMany','delete',
+  // Import des archives 2022-2025 (AG-080) : écrit en masse, jamais doublé.
+  'importArchives',
   'saveLists','saveConfig','setConfig','saveVisibility','saveColors',
   'saveEmails','saveCompte','resetPassword','setPassword','selfSetPassword',
   // Écrivent une ligne dans Logs_Connexion : doubler fabriquerait de fausses
@@ -1186,7 +1188,8 @@ function ChoixAnnees({value,onChange,className,title}){
   const btnRef=React.useRef(null),panRef=React.useRef(null),brouillonRef=React.useRef(brouillon);
   brouillonRef.current=brouillon;
   const c=new Date().getFullYear();
-  const choix=[...new Set([String(c-1),String(c),String(c+1),...anneesListe(value)])].sort();
+  // Archives reprises de l'ancien classeur (AG-080) : depuis 2022.
+  const choix=[...new Set([...Array.from({length:c+2-2022},(_,i)=>String(2022+i)),...anneesListe(value)])].sort();
   const appliquer=(l)=>{setOuvert(false);const v=l.join(',');if(v!==anneesListe(value).join(','))onChange(v);};
   const ouvrir=()=>{
     const r=btnRef.current.getBoundingClientRect(),h=choix.length*32+52;

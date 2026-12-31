@@ -648,7 +648,7 @@ const LOGS_KEY = lsKey('adm_logs');
         view==='admin'&&role==='admin'&&CE(VueAdmin,{entries,onRefresh:()=>loadData(),addLog,conseillersList:lists.conseillers,onSaveColors:(c)=>{applyColors(c);},annee:anneeReference(annee),adminConseiller,initialVisibility:cachedVisibility}),
         view==='logs_connexion'&&role==='admin'&&CE(VueConnexions,null),
           view==='corbeille'&&(role==='admin'||role==='superviseur')&&CE(VueCorbeille,{peutPurger:role==='admin'}),
-          view==='sauvegardes'&&role==='admin'&&CE(VueSauvegardes,null),
+          view==='sauvegardes'&&role==='admin'&&CE(React.Fragment,null,CE(VueSauvegardes,null),CE(VueImportArchives,null)),
           view==='tickets'&&(role==='admin'||role==='superviseur')&&CE(VueTickets,{admin:true,onglets:Object.values(VIEW_META).map(m=>m.label)}),
           view==='logs'&&CE('div',{className:'card'},
             CE('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:14,flexWrap:'wrap',gap:8}},
@@ -1165,6 +1165,53 @@ function VueSauvegardes(){
       ,
       CE('p',{style:{fontSize:12,color:'var(--text-2,#718096)',marginTop:14}},
         '🔒 Restaurer toute la base n\'est pas possible depuis l\'Admin, volontairement : suivre la procédure de restauration (PDF). Pour un atelier supprimé par erreur, utiliser la Corbeille.')
+    )
+  );
+}
+
+// Import des ateliers 2022-2025 depuis l'ancien classeur (AG-080). Le fichier
+// est d'abord analysé (rien n'est écrit), puis importé sur confirmation.
+function VueImportArchives(){
+  const[fichier,setFichier]=React.useState('');
+  const[res,setRes]=React.useState(null);
+  const[err,setErr]=React.useState('');
+  const[encours,setEncours]=React.useState(false);
+  async function envoyer(contenu,confirmer){
+    setEncours(true);setErr('');
+    try{
+      const r=await window.apiFetch('importArchives',{fichier:contenu,confirmer:confirmer?'1':'0'});
+      if(!r||!r.ok)throw new Error((r&&r.error)||'Erreur');
+      setRes(r);
+      if(r.ecrits){showToast('✅ '+r.ecrits+' ateliers importés');setFichier('');purgerCacheAteliers(window.localStorage);}
+    }catch(e){setRes(null);setErr(e.message||'Erreur réseau');}
+    finally{setEncours(false);}
+  }
+  function choisir(ev){
+    const f=ev.target.files&&ev.target.files[0];
+    setRes(null);setErr('');setFichier('');
+    if(!f)return;
+    const lecteur=new FileReader();
+    lecteur.onload=()=>{const b64=String(lecteur.result).split(',')[1]||'';setFichier(b64);envoyer(b64,false);};
+    lecteur.onerror=()=>setErr('Fichier illisible');
+    lecteur.readAsDataURL(f);
+  }
+  const total=res?res.annees.reduce((s,a)=>s+a.a_importer,0):0;
+  const td={padding:'4px 10px',fontSize:12,borderBottom:'1px solid var(--border,#f0f0f0)',textAlign:'left'};
+  return CE('div',{className:'card'},
+    CE('h2',{style:{marginTop:0}},'🗄️ Archives 2022-2025'),
+    CE('p',{style:{fontSize:13}},'Choisir l’ancien classeur .xlsx : seuls les onglets 2022 à 2025 sont lus. Rien n’est écrit avant « Importer ».'),
+    CE('input',{type:'file',accept:'.xlsx','aria-label':'Classeur d’archives',disabled:encours,onChange:choisir}),
+    encours&&CE('p',{style:{fontSize:13}},'Lecture…'),
+    err&&CE('p',{style:{color:'#c53030',fontSize:13}},err),
+    res&&CE(React.Fragment,null,
+      CE('table',{style:{borderCollapse:'collapse',margin:'10px 0'}},CE('tbody',null,
+        CE('tr',null,['Année','Lus','Déjà dans l’appli','À importer','Réalisés','Présents','Réalisés sans présents','Nombres illisibles'].map(t=>CE('th',{key:t,style:td},t))),
+        res.annees.map(a=>CE('tr',{key:a.annee},[a.annee,a.lus,a.deja_en_base,a.a_importer,a.statuts['Réalisé']||0,a.presents,a.sans_presents,a.non_numeriques].map((v,i)=>CE('td',{key:i,style:td},v)))))),
+      res.annees.some(a=>a.deja_en_base>0)&&CE('p',{style:{fontSize:12}},'Une année qui a déjà des ateliers dans l’appli n’est pas importée.'),
+      res.nb_refus>0&&CE('div',{style:{color:'#c53030',fontSize:12}},CE('p',null,res.nb_refus+' ligne(s) refusée(s) : rien ne sera importé tant qu’elles restent.'),CE('ul',null,res.refus.map((r,i)=>CE('li',{key:i},r)))),
+      res.communes.length>0&&CE('p',{style:{fontSize:12}},'Communes : '+res.communes.join(', ')),
+      res.ecrits>0?CE('p',{style:{fontSize:13,fontWeight:700}},res.ecrits+' ateliers importés. Cocher les années en haut de l’écran, puis recharger la page si elles restent vides.')
+        :CE('button',{type:'button',disabled:encours||!fichier||!total||res.nb_refus>0,onClick:()=>envoyer(fichier,true),style:{padding:'8px 16px',fontSize:13,fontWeight:700,background:'#1e3a8a',color:'#fff',border:'none',borderRadius:8,cursor:'pointer',opacity:(!total||res.nb_refus>0)?.5:1}},'Importer '+total+' ateliers')
     )
   );
 }
