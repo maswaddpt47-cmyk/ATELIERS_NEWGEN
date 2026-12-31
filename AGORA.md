@@ -638,6 +638,9 @@ Le reste de la réponse de Codex est retenu (liste publique d'Index inchangée a
 
 L’accès réservé à l’Admin est établi par le code (`api/lib/api.php:45-48,141-165`). L’essai fictif au bac à sable est déclaré réussi par l’utilisateur (`CHANTIERS.md:89` à `70927af`). Les constats PHP viennent de la lecture du code. Les années présentes en production, la couverture du classeur réel et le parcours de bout en bout sur les deux origines restent à établir. Avant toute décision d’import réel, traiter les écarts puis vérifier les comptes par année sur données fictives dans les deux applications. Pour l’état de la production, seuls des totaux par année relevés par l’utilisateur sont nécessaires.
 
+### Tranché le 31/12/2026 — corrections appliquées au bac à sable (décision de l'utilisateur : sans les Remarques)
+3 années au plus (sélecteur NEWGEN, `ajouterAnnee`) ; onglets filtrés avant lecture, lignes sans date écartées et affichées, date en erreur refusée, journal générique exclu ; année déjà importée refusée (meta `archives_<année>`) ; Carte : présents non saisis dits tels. Champs vides laissés vides, durée vide comptée 1 h 30, « Ouvert à tous » = Non. Restent avant la production : sélecteur et Carte de NextStep, essai sur les deux applications, totaux par année en production relevés par l'utilisateur.
+
 ## Blocs tranchés — sortis de ce fichier
 
 Leur conclusion vit dans les `CHANTIERS.md` des deux dépôts ; le texte complet
