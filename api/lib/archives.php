@@ -2,10 +2,12 @@
 // Import des ateliers 2022-2025 depuis l'ancien classeur « Suivi ateliers » (AG-080).
 //
 // Seuls les onglets « 2022 » à « 2025 » sont lus : ni « Suivi » (année en cours,
-// périmé), ni les partenaires (contacts). Sans « confirmer » = '1', rien n'est
-// écrit : l'action ne rend que des comptes. Une année qui contient déjà un
-// atelier est refusée en entier : pas de doublon avec une saisie, et un second
-// envoi ne fait rien.
+// périmé), ni les partenaires (contacts) ; la colonne « Remarques » (texte libre)
+// n'est pas reprise. Sans « confirmer » = '1', aucun atelier n'est écrit :
+// l'action ne rend que des comptes. Une année qui contient déjà un atelier, ou
+// déjà importée une fois (meta « archives_<année> », même si ses ateliers sont
+// en Corbeille), est refusée en entier. Reprendre un import = effacer les
+// ateliers « arch-<année>-% » ET cette ligne de meta.
 
 require_once __DIR__ . '/xlsx.php';
 require_once __DIR__ . '/ecriture.php';
@@ -46,7 +48,7 @@ function archives_commune(string $c): string
 // Lit un onglet : ['ateliers' => [[champs, matériel, ligne]], 'refus' => [phrases], 'ignores' => n].
 function archives_onglet(string $annee, array $lignes): array
 {
-    $r = ['ateliers' => [], 'refus' => [], 'non_numeriques' => 0];
+    $r = ['ateliers' => [], 'refus' => [], 'ecartees' => [], 'non_numeriques' => 0];
     $index = null;
     foreach ($lignes as $i => $ligne) {
         $titres = array_map('archives_texte', $ligne);
@@ -68,8 +70,11 @@ function archives_onglet(string $annee, array $lignes): array
         $txt = fn(string $col) => archives_texte($brut($col));
         $date = $brut('Date');
         if (!$date instanceof XlsxDate) {
-            // Ligne préparée (numéro, listes) mais sans date : pas un atelier.
-            if (archives_texte($date) !== '') $r['refus'][] = "Onglet $annee ligne $num : date illisible.";
+            // Sans thématique, commune ni lieu : ligne préparée (numéro, listes), pas un atelier.
+            $decrit = $txt('Thématique') . $txt('Commune') . $txt("Lieu de l'atelier") !== '';
+            // Date en texte ou en erreur Excel sur une ligne décrite : refus. Sans date : écartée, et dite.
+            if (archives_texte($date) !== '' || ($date === '#ERREUR' && $decrit)) $r['refus'][] = "Onglet $annee ligne $num : date illisible.";
+            elseif ($decrit) $r['ecartees'][] = "Onglet $annee ligne $num : sans date.";
             continue;
         }
         if (substr($date->jour(), 0, 4) !== $annee) {
@@ -97,7 +102,7 @@ function archives_onglet(string $annee, array $lignes): array
             'conseiller' => $noms[0] ?? '',
             'co_animateur' => implode(' / ', array_slice($noms, 1)),
             'residence' => $txt('Résidence des participants'),
-            'remarques' => $txt('Remarques'),
+            'remarques' => '',
             'ouvert_a_tous' => 'Non',
         ] + $nombres;
         $err = null;
@@ -120,7 +125,7 @@ function action_import_archives(PDO $db, array $p, string $acteur): array
     $chemin = tempnam(sys_get_temp_dir(), 'arch');
     try {
         file_put_contents($chemin, $contenu);
-        $feuilles = xlsx_lire($chemin);
+        $feuilles = xlsx_lire($chemin, ARCHIVES_ANNEES);
     } catch (RuntimeException $e) {
         return ['ok' => false, 'error' => $e->getMessage()];
     } finally {
@@ -132,16 +137,22 @@ function action_import_archives(PDO $db, array $p, string $acteur): array
 
     $annees = [];
     $refus = [];
+    $ecartees = [];
+    $importees = [];
     $aEcrire = [];
     $communes = [];
     $db->beginTransaction();
     try {
         $compte = $db->prepare('SELECT COUNT(*) FROM ateliers WHERE date >= ? AND date < ? FOR UPDATE');
+        $trace = $db->prepare('SELECT 1 FROM meta WHERE cle = ? FOR UPDATE');
         foreach (ARCHIVES_ANNEES as $annee) {
             if (!isset($onglets[$annee])) continue;
             $o = archives_onglet($annee, $onglets[$annee]);
             $compte->execute(["$annee-01-01", ((int) $annee + 1) . '-01-01']);
             $deja = (int) $compte->fetchColumn();
+            $trace->execute(["archives_$annee"]);
+            $dejaImportee = (bool) $trace->fetchColumn();
+            $bloquee = $deja > 0 || $dejaImportee;
             $statuts = [];
             $presents = 0;
             $sansPresents = 0;
@@ -153,11 +164,16 @@ function action_import_archives(PDO $db, array $p, string $acteur): array
             }
             $annees[] = [
                 'annee' => $annee, 'lus' => count($o['ateliers']), 'deja_en_base' => $deja,
-                'a_importer' => $deja ? 0 : count($o['ateliers']), 'statuts' => (object) $statuts,
+                'deja_importee' => $dejaImportee, 'ecartees' => count($o['ecartees']),
+                'a_importer' => $bloquee ? 0 : count($o['ateliers']), 'statuts' => (object) $statuts,
                 'presents' => $presents, 'sans_presents' => $sansPresents, 'non_numeriques' => $o['non_numeriques'],
             ];
             $refus = array_merge($refus, $o['refus']);
-            if (!$deja) foreach ($o['ateliers'] as $a) { $aEcrire[] = $a; $communes[$a[0]['commune']] = true; }
+            $ecartees = array_merge($ecartees, $o['ecartees']);
+            if (!$bloquee && $o['ateliers']) {
+                $importees[] = $annee;
+                foreach ($o['ateliers'] as $a) { $aEcrire[] = $a; $communes[$a[0]['commune']] = true; }
+            }
         }
         // Une ligne refusée : rien n'est écrit, à corriger dans le classeur.
         $ecrits = 0;
@@ -176,6 +192,8 @@ function action_import_archives(PDO $db, array $p, string $acteur): array
             import_inserer($db, 'ateliers', array_keys($lignes[0]), array_map('array_values', $lignes));
             import_inserer($db, 'ateliers_materiel', ['atelier_id', 'materiel'], $materiel);
             $db->prepare("INSERT INTO meta (cle, valeur) VALUES ('n_max', ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)")->execute([(string) $n]);
+            $marque = $db->prepare('INSERT INTO meta (cle, valeur) VALUES (?, ?)');
+            foreach ($importees as $annee) $marque->execute(["archives_$annee", date('Y-m-d H:i:s')]);
             api_journal($db, 'importArchives', $acteur, count($lignes) . ' ateliers', '', 1, 0, '', '');
             $ecrits = count($lignes);
         }
@@ -187,5 +205,6 @@ function action_import_archives(PDO $db, array $p, string $acteur): array
     $communes = array_keys($communes);
     sort($communes);
     return ['ok' => true, 'annees' => $annees, 'refus' => array_slice($refus, 0, 30), 'nb_refus' => count($refus),
+            'ecartees' => array_slice($ecartees, 0, 30),
             'communes' => $communes, 'ecrits' => $ecrits];
 }
