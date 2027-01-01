@@ -135,10 +135,10 @@ window.L = {
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      // years : comme l'API quand plusieurs années sont demandées (N et N+1
-      // par défaut depuis le 13/10/2026) ; sans lui, l'appli affiche le toast
+      // years : comme l'API quand plusieurs années sont demandées (défaut selon
+      // le mois, anneesParDefaut) ; sans lui, l'appli affiche le toast
       // « Serveur pas encore à jour », qui masque la barre d'onglets.
-      body: JSON.stringify({ ...JSON.parse(MOCK_RESPONSE), token: 'a'.repeat(64), years: [String(new Date().getFullYear()), String(new Date().getFullYear() + 1)] }),
+      body: JSON.stringify({ ...JSON.parse(MOCK_RESPONSE), token: 'a'.repeat(64), years: require('../utils.js').anneesParDefaut().split(',') }),
     });
   });
   // Intercepter les appels GAS → réponse mock

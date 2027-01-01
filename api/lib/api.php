@@ -542,6 +542,8 @@ function action_get_all(PDO $db, array $p, array $session): array
         // Superviseurs : écartés des vues d'activité des conums (Roadmap, Dashboard, Planning), 08/12/2026. Noms seulement.
         'superviseurs' => $db->query("SELECT conseiller FROM comptes WHERE role = 'superviseur' ORDER BY conseiller")->fetchAll(PDO::FETCH_COLUMN),
         'rappelsFiches' => api_rappels_fiches($cfg),
+        // Années présentes en base : elles alimentent le sélecteur d'années.
+        'annees_base' => array_map('strval', $db->query('SELECT DISTINCT YEAR(date) FROM ateliers WHERE date IS NOT NULL ORDER BY 1')->fetchAll(PDO::FETCH_COLUMN)),
         // Vacances scolaires de Bordeaux (AG-057) : jamais bloquant pour getAll.
         'vacances' => (function () use ($db) { try { return vacances_scolaires($db); } catch (Throwable) { return ['periodes' => [], 'du' => '', 'au' => '', 'maj' => '']; } })(),
     ];

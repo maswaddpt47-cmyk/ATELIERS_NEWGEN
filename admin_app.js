@@ -241,7 +241,7 @@ function App(){
   const[showListes,setShowListes]= React.useState(false);
   const[editingId,setEditingId]  = React.useState(null);
   const[prefillData,setPrefillData]= React.useState(null);
-  const[annee,setAnnee]    = React.useState(()=>anneesParDefaut()); // N et N+1 (13/10/2026)
+  const[annee,setAnnee]    = React.useState(()=>anneesParDefaut()); // selon le mois (01/01/2027, utils.js)
   const[cachedVisibility,setCachedVisibility]= React.useState(null);
   const[lists,setLists]    = React.useState({
     statuts:[...STATUTS_DEFAULT],conseillers:[...CONSEILLERS_DEFAULT],
