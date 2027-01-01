@@ -4,8 +4,8 @@
     "nature": "différent",
     "pages": "index+admin",
     "lieux": [
-      "NEWGEN utils.js:383",
-      "NextStep utils.js:383"
+      "NEWGEN utils.js:393",
+      "NextStep utils.js:393"
     ],
     "newgen": "25030113b1/25030113b1",
     "nextstep": "c010301b5c/c010301b5c",
@@ -68,9 +68,9 @@
     "lieux": [
       "NEWGEN admin_app.js:1174"
     ],
-    "newgen": "e80dd45fa7",
+    "newgen": "e2aefceaa7",
     "nextstep": "-",
-    "note": "01/01/2027 (AG-080) : écran d’import des archives dans l’Admin de NEWGEN seulement, la base est commune aux deux applis."
+    "note": "01/01/2027 (AG-080) : écran d’import des archives dans l’Admin de NEWGEN seulement, la base est commune aux deux applis. Revérifié le 01/01/2027 (sélecteur rafraîchi après import)."
   },
   "majIndiceNav": {
     "statut": "voulu",
