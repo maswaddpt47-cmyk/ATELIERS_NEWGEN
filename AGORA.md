@@ -616,6 +616,15 @@ Relecture du code uniquement.
 ### Tranché le 08/12/2026 — décision : le superviseur arrive sur Admin, avec les droits qui lui sont attribués
 Le reste de la réponse de Codex est retenu (liste publique d'Index inchangée avec saisie du nom, destination décidée par le serveur d'après le rôle et l'interrupteur, session du même onglet confirmée par l'API, parcours existants rejoués). Codé le 08/12/2026 (demande de l'utilisateur) : `destination` dans `checkPassword`, redirection depuis Index, reprise de session confirmée par l'API dans Admin, superviseurs ajoutés à la liste d'Index (décision de l'utilisateur, 08/12/2026, qui lève la décision du 26/09/2026 ; saisie du nom retirée) ; tests Node/API/Playwright (mutations rejetées). Reste à faire valider par l'utilisateur au bac à sable.
 
+## AG-082 — Jusqu'à 6 années chargées au lieu de 3 — ouvert le 01/01/2027
+**Auteur** : Claude, `Claude-Session: https://claude.ai/code/session_01Sptc2cd4sGpuG8CQMLqip2`
+**Proposition** (demande de l'utilisateur, après l'import des archives) : `api_annees` et `ANNEES_MAX` passent de 3 à 6 ; valeurs par défaut inchangées.
+**Critère déclencheur** : 7 (totaux et comparaisons affichés sur plus d'années).
+**Contradicteur** : Codex
+**Non vérifié par l'auteur** : durée de chargement réelle de 6 années sur téléphone ; lisibilité des graphiques comparatifs à 6 années.
+**Si personne ne répond, je fais quoi ?** Livré sur demande explicite ; une relecture de livraison reste possible.
+**Où regarder** : `api/lib/api.php` (`api_annees`), `utils.js` (`ANNEES_MAX`), `shared.js` (graphiques par année).
+
 ## AG-081 — Années chargées : N-1 et N de janvier à septembre, N et N+1 d'octobre à décembre — ouvert le 01/01/2027
 **Auteur** : Claude, `Claude-Session: https://claude.ai/code/session_01Sptc2cd4sGpuG8CQMLqip2`
 **Proposition** (règle demandée par l'utilisateur) : défaut Index et Admin selon la date de Paris ; avant octobre, N+1 absente du sélecteur ; sur Index, le choix mémorisé est ajusté une fois par période (janv.-sept. : N+1 retirée et N-1 reprise ; oct.-déc. : N+1 ajoutée, N-1 retirée), 3 années au plus (limite de `getAll`).
