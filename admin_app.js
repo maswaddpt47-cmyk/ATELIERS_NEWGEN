@@ -1182,7 +1182,9 @@ function VueImportArchives(){
       const r=await window.apiFetch('importArchives',{fichier:contenu,confirmer:confirmer?'1':'0'});
       if(!r||!r.ok)throw new Error((r&&r.error)||'Erreur');
       setRes(r);
-      if(r.ecrits){showToast('✅ '+r.ecrits+' ateliers importés');setFichier('');purgerCacheAteliers(window.localStorage);}
+      if(r.ecrits){showToast('✅ '+r.ecrits+' ateliers importés');setFichier('');purgerCacheAteliers(window.localStorage);
+        // Le sélecteur propose les années importées sans recharger la page.
+        window.ANNEES_BASE=[...new Set([...(window.ANNEES_BASE||[]),...r.annees.filter(a=>a.a_importer>0).map(a=>String(a.annee))])];}
     }catch(e){setRes(null);setErr(e.message||'Erreur réseau');}
     finally{setEncours(false);}
   }

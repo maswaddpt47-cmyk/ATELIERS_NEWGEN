@@ -33,5 +33,8 @@ test('Admin — archives : analyse puis import', async ({ page, baseURL }) => {
   await importer.click();
   await expect(page.getByText(/3 ateliers importés\. Cocher/)).toBeVisible();
   expect(appels).toEqual(['0', '1']);
+  // Sans recharger : l'année importée est proposée au sélecteur.
+  await page.getByRole('button', { name: 'Années chargées' }).filter({ visible: true }).first().click();
+  await expect(page.getByRole('group', { name: 'Années chargées' }).getByRole('checkbox', { name: '2023' })).toHaveCount(1);
   expect(errs).toEqual([]);
 });
