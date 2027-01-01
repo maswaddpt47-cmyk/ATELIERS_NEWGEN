@@ -27,6 +27,7 @@ require_once __DIR__ . '/anomalies.php';
 require_once __DIR__ . '/lectures.php';
 require_once __DIR__ . '/collegues.php';
 require_once __DIR__ . '/vacances.php';
+require_once __DIR__ . '/archives.php';
 
 const API_JETON_DUREE_S = 6 * 3600;          // comme TOKEN_TTL_SECONDS du GAS
 const API_ECHECS_MAX = 5;                    // 5 échecs → blocage 15 min
@@ -41,10 +42,10 @@ const API_JOURNAL_MOIS = 12;
 // Jeton exigé, n'importe quel rôle (lectures protégées et écritures d'ateliers).
 const API_ACTIONS_CONSEILLER = ['getAll', 'getConfig', 'getVisibility', 'saveEntry', 'saveMany', 'delete', 'verifierIds', 'selfSetPassword', 'logAccesIndex', 'usageOnglets', 'creerTicket', 'modifierTicket', 'getTickets', 'jetonAvis', 'saisirAvisPapier', 'bilanAvis', 'avisParAtelier', 'lienAtelier', 'marquerLu', 'getCollegues', 'ecrireCollegues', 'restaurerCollegue', 'commenterTicket'];
 // Jeton admin ou superviseur (ADMIN_ONLY_ACTIONS de shared.js).
-const API_ACTIONS_ADMIN = ['getCorbeille', 'restaurerCorbeille', 'purgerCorbeille', 'etatSauvegardes', 'copieMaintenant', 'saveLists', 'saveConfig', 'setConfig', 'saveVisibility', 'saveColors', 'saveEmails', 'saveCompte', 'resetPassword', 'envoyerLienReinit', 'setPassword', 'getLogs', 'getUsageOnglets', 'repondreTicket', 'supprimerTicket', 'avisAtelier', 'supprimerAvis', 'tsListe', 'tsStats', 'tsCreerCompte', 'tsReinitMdp', 'tsActiver', 'tsSupprimer', 'getAnomaliesValidees', 'validerAnomalie', 'annulerAnomalie'];
+const API_ACTIONS_ADMIN = ['getCorbeille', 'restaurerCorbeille', 'purgerCorbeille', 'etatSauvegardes', 'copieMaintenant', 'saveLists', 'saveConfig', 'setConfig', 'saveVisibility', 'saveColors', 'saveEmails', 'saveCompte', 'resetPassword', 'envoyerLienReinit', 'setPassword', 'getLogs', 'getUsageOnglets', 'repondreTicket', 'supprimerTicket', 'avisAtelier', 'supprimerAvis', 'tsListe', 'tsStats', 'tsCreerCompte', 'tsReinitMdp', 'tsActiver', 'tsSupprimer', 'getAnomaliesValidees', 'validerAnomalie', 'annulerAnomalie', 'importArchives'];
 // Réservées à l'admin, pas aux superviseurs (demande de l'utilisateur, 08/12/2026) : listes, comptes, adresses ; sauvegardes ;
 // journal des connexions ; purge définitive de la Corbeille (le superviseur garde la restauration).
-const API_ACTIONS_ADMIN_SEUL = ['saveLists', 'saveCompte', 'saveEmails', 'etatSauvegardes', 'copieMaintenant', 'getLogs', 'tsStats', 'purgerCorbeille'];
+const API_ACTIONS_ADMIN_SEUL = ['saveLists', 'saveCompte', 'saveEmails', 'etatSauvegardes', 'copieMaintenant', 'getLogs', 'tsStats', 'purgerCorbeille', 'importArchives'];
 // setConfig / saveConfig écrivent n'importe quelle clé : un non-admin (superviseur) n'écrit que celles de cette liste FERMÉE, comparées
 // telles quelles (===, sans trim ni casse). Une liste de refus ne tenait pas : la base compare les clés sans casse, sans accents et sans
 // espace final (utf8mb4_unicode_ci), donc « LISTS » ou « lists  » écrasaient la ligne « lists » (retest Codex du 09/12/2026, 2e défaut).
@@ -175,7 +176,7 @@ function api_traiter(PDO $db, string $action, array $get, array $post): array
     // nom de la personne CONNECTÉE (audit du 24/09/2026), avec sa cible.
     // purgerCorbeille journalise elle-même, un atelier par ligne (AG-024).
     // Les lectures pures n'y vont pas (getUsageOnglets : AG-036, 28/10/2026).
-    if (($r['ok'] ?? false) === true && (in_array($action, API_ACTIONS_ADMIN, true) || $action === 'selfSetPassword') && !in_array($action, ['getLogs', 'getUsageOnglets', 'getCorbeille', 'etatSauvegardes', 'avisAtelier', 'purgerCorbeille', 'tsListe', 'tsStats', 'getAnomaliesValidees'], true)) {
+    if (($r['ok'] ?? false) === true && (in_array($action, API_ACTIONS_ADMIN, true) || $action === 'selfSetPassword') && !in_array($action, ['getLogs', 'getUsageOnglets', 'getCorbeille', 'etatSauvegardes', 'avisAtelier', 'purgerCorbeille', 'tsListe', 'tsStats', 'getAnomaliesValidees', 'importArchives'], true)) {   // importArchives : sa seule ligne est écrite avec le lot
         $cible = (string) ($p['conseiller'] ?? $p['key'] ?? $p['_id'] ?? $p['email'] ?? '');
         if ($action === 'setConfig' && in_array($cible, ['maintenance', 'stock_ordinateurs'], true)) $cible .= '=' . (string) ($p['value'] ?? '');
         api_journal($db, $action, $session['conseiller'], $cible, $session['role'], 1, 0, '', 'admin');
@@ -229,6 +230,7 @@ function api_action_protegee(PDO $db, string $action, array $p, array $session):
         case 'supprimerTicket': return action_supprimer_ticket($db, $p);
         case 'avisAtelier':     return action_avis_atelier($db, $p);
         case 'supprimerAvis':   return action_supprimer_avis($db, $p);
+        case 'importArchives':  return action_import_archives($db, $p, $session['conseiller']);
         case 'saveLists':       return action_save_lists($db, $p);
         case 'saveConfig':
         case 'setConfig':       return action_set_config($db, $p);
@@ -540,6 +542,8 @@ function action_get_all(PDO $db, array $p, array $session): array
         // Superviseurs : écartés des vues d'activité des conums (Roadmap, Dashboard, Planning), 08/12/2026. Noms seulement.
         'superviseurs' => $db->query("SELECT conseiller FROM comptes WHERE role = 'superviseur' ORDER BY conseiller")->fetchAll(PDO::FETCH_COLUMN),
         'rappelsFiches' => api_rappels_fiches($cfg),
+        // Années présentes en base : elles alimentent le sélecteur d'années.
+        'annees_base' => array_map('strval', $db->query('SELECT DISTINCT YEAR(date) FROM ateliers WHERE date IS NOT NULL ORDER BY 1')->fetchAll(PDO::FETCH_COLUMN)),
         // Vacances scolaires de Bordeaux (AG-057) : jamais bloquant pour getAll.
         'vacances' => (function () use ($db) { try { return vacances_scolaires($db); } catch (Throwable) { return ['periodes' => [], 'du' => '', 'au' => '', 'maj' => '']; } })(),
     ];

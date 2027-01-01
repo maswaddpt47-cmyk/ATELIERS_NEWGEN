@@ -48,7 +48,7 @@ final class XlsxDate
 // Chaque ligne est un tableau indexé à partir de 0 (colonne A = 0) ; une
 // cellule vide vaut null. Valeurs : string, int|float, bool ou XlsxDate.
 // Lève une RuntimeException si le fichier n'est pas un .xlsx lisible.
-function xlsx_lire(string $chemin): array
+function xlsx_lire(string $chemin, ?array $seules = null): array
 {
     $zip = new ZipArchive();
     if ($zip->open($chemin, ZipArchive::RDONLY) !== true) {
@@ -77,6 +77,8 @@ function xlsx_lire(string $chemin): array
             $rid = (string) $f->attributes('http://schemas.openxmlformats.org/officeDocument/2006/relationships')['id'];
             $cible = $cibles[$rid] ?? null;
             if ($cible === null) continue;
+            // Onglets non demandés : jamais ouverts (import des archives, AG-080).
+            if ($seules !== null && !in_array((string) $f['name'], $seules, true)) continue;
             $cible = ltrim($cible, '/');
             if (!str_starts_with($cible, 'xl/')) $cible = 'xl/' . $cible;
             $feuilles[(string) $f['name']] = xlsx_feuille(xlsx_xml($zip, $cible), $textes, $formatsDate, $decalage1904);
