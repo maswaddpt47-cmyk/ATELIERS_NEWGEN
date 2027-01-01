@@ -616,6 +616,16 @@ Relecture du code uniquement.
 ### Tranché le 08/12/2026 — décision : le superviseur arrive sur Admin, avec les droits qui lui sont attribués
 Le reste de la réponse de Codex est retenu (liste publique d'Index inchangée avec saisie du nom, destination décidée par le serveur d'après le rôle et l'interrupteur, session du même onglet confirmée par l'API, parcours existants rejoués). Codé le 08/12/2026 (demande de l'utilisateur) : `destination` dans `checkPassword`, redirection depuis Index, reprise de session confirmée par l'API dans Admin, superviseurs ajoutés à la liste d'Index (décision de l'utilisateur, 08/12/2026, qui lève la décision du 26/09/2026 ; saisie du nom retirée) ; tests Node/API/Playwright (mutations rejetées). Reste à faire valider par l'utilisateur au bac à sable.
 
+## AG-081 — Années chargées : N-1 et N de janvier à septembre, N et N+1 d'octobre à décembre — ouvert le 01/01/2027
+**Auteur** : Claude, `Claude-Session: https://claude.ai/code/session_01Sptc2cd4sGpuG8CQMLqip2`
+**Proposition** (règle demandée par l'utilisateur) : défaut Index et Admin selon la date de Paris ; avant octobre, N+1 absente du sélecteur ; sur Index, le choix mémorisé est ajusté une fois par période (janv.-sept. : N+1 retirée et N-1 reprise ; oct.-déc. : N+1 ajoutée, N-1 retirée), 3 années au plus (limite de `getAll`).
+**Critère déclencheur** : 7 (les chiffres affichés dépendent des années chargées).
+**Contradicteur** : Codex
+**Effets connus** : avant octobre, un atelier saisi pour N+1 est enregistré mais pas affiché (N+1 ni chargée ni cochable) ; Disponibilités le dit pour les périodes en N+1. La branche `sandbox` (AG-080) modifie le même sélecteur : à réconcilier avant tout merge.
+**Non vérifié par l'auteur** : choix réellement enregistrés sur les appareils des agents.
+**Si personne ne répond, je fais quoi ?** La règle est livrée (demande explicite), une relecture de livraison reste possible.
+**Où regarder** : `utils.js` (`anneesParDefaut`, `anneesAjustees`), `shared.js` (`ChoixAnnees`, `CreneauxLibres`), `app.js`, `admin_app.js`.
+
 ## AG-080 — Import des ateliers 2022-2025 (ancien classeur Excel) dans la base commune — ouvert le 31/12/2026
 **Auteur** : session de l'environnement cloud, `Claude-Session: https://claude.ai/code/session_01Sptc2ezEQ99PVPSnLqaYiM`
 **Proposition** : action réservée à l'Admin qui lit le `.xlsx` côté serveur (onglets « 2022 » à « 2025 » seulement), compte à blanc, puis écrit dans `ateliers` (`id` = `arch-<année>-<ligne>`, une transaction). Une année contenant déjà un atelier est refusée. Communes harmonisées, « A / B » → conseiller + co-animateur, `ouvert_a_tous` = Non. Sélecteur d'années étendu à 2022.
