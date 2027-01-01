@@ -558,6 +558,7 @@ function App(){
   // bouton Rafraîchir) resynchronise.
   function appliquerEntree(entry){
     if(!entry||!entry._id)return;
+    noterAnneeBase(entry.date);
     setEntries(prev=>{
       const i=prev.findIndex(e=>e._id===entry._id);
       if(i<0) return anneeIncluse(annee,entry.date)?[entry,...prev]:prev;
