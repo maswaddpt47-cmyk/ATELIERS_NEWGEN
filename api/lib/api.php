@@ -578,12 +578,12 @@ function api_rappels_fiches(array $cfg): ?array
     return ['depuis' => RAPPELS_FICHE_DEPUIS, 'conseillers' => $noms];
 }
 
-// « 2027,2026,2026 » → ['2026','2027'] ; de 1 à 3 années (GAS_NEWGEN.js:587-595).
+// « 2027,2026,2026 » → ['2026','2027'] ; de 1 à 6 années (AG-082, 01/01/2027).
 function api_annees(string $s): ?array
 {
     $l = array_values(array_unique(array_filter(array_map('trim', explode(',', $s)), fn($x) => preg_match('/^\d{4}$/', $x))));
     sort($l);
-    return (count($l) >= 1 && count($l) <= 3) ? $l : null;
+    return (count($l) >= 1 && count($l) <= 6) ? $l : null;
 }
 
 function api_ateliers(PDO $db, array $annees): array

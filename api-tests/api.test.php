@@ -282,7 +282,7 @@ verifier(str_contains($brut, '"visibility":{}') && str_contains($brut, '"conseil
 
 $r = appel(['action' => 'getAll', 'years' => '2027,2026,2026'], ['token' => $user['token']]);
 verifier($r['years'] === ['2026', '2027'] && count($r['entries']) === 3, 'years : triées, dédoublonnées, fusionnées');
-verifier(appel(['action' => 'getAll', 'years' => '2024,2025,2026,2027'], ['token' => $user['token']])['error'] === 'Paramètre years invalide', 'years : 4 années refusées');
+verifier(appel(['action' => 'getAll', 'years' => '2021,2022,2023,2024,2025,2026,2027'], ['token' => $user['token']])['error'] === 'Paramètre years invalide', 'years : 7 années refusées');
 
 echo "API — maintenance et droits\n";
 $db->exec("UPDATE config SET valeur = 'true' WHERE cle = 'maintenance'");
