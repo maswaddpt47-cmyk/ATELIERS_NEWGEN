@@ -1,5 +1,7 @@
 # Chantiers en cours — ATELIERS_NEWGEN
 
+**Années chargées selon le mois (01/01/2027, demande de l'utilisateur, AG-081)** : janvier à septembre N-1 et N, octobre à décembre N et N+1 (date de Paris) ; avant octobre, N+1 n'est pas proposée ; sur Index le choix mémorisé est ajusté une fois par période (`anneesAjustees`, `utils.js`). Testé (`e2e/annees.spec.js`, trois dates figées) ; à confirmer à l'écran par l'utilisateur ; Codex peut relire. **À réconcilier avec `sandbox` (AG-080)** avant merge : même sélecteur, même `ajouterAnnee`/`ANNEES_MAX`.
+
 État au **26/12/2026**, 21:40 (Paris) — style « néon » **EN PRODUCTION** sur NEWGEN (`main` `128887b`, `shared.js?v=397`, `app.js?v=66`,
 `admin_app.js?v=127`, pages ✅) et NextStep (`main` `c73bc87`, `shared.js?v=374`, `app.js?v=74`, `admin_app.js?v=128`, pages ✅). Accord de l'utilisateur
 (« oui, produis ») après contrôle du thème clair et de l'écran PC 1280x720 (onglets Carte, Logs, Listes, Connexions, Tickets, données fictives).
